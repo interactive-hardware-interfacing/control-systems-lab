@@ -78,10 +78,13 @@ function morph(a, b) {
   a.__on = b.__on || {};
   for (const type of Object.keys(a.__on)) listen(a, type, a.__on[type]);
   morphChildren(a, b);
+  // Never overwrite what someone is typing: a redraw while a field has focus (for example from a
+  // running animation) would otherwise put the old value back between keystrokes.
+  const typing = a === document.activeElement && a.type !== 'range' && a.type !== 'checkbox' && a.type !== 'radio';
   if (a.nodeName === 'INPUT') {
     if (a.type === 'checkbox' || a.type === 'radio') a.checked = b.checked;
-    else if (a.value !== b.value) a.value = b.value;
-  } else if ((a.nodeName === 'SELECT' || a.nodeName === 'TEXTAREA') && a.value !== b.value) a.value = b.value;
+    else if (!typing && a.value !== b.value) a.value = b.value;
+  } else if (!typing && (a.nodeName === 'SELECT' || a.nodeName === 'TEXTAREA') && a.value !== b.value) a.value = b.value;
 }
 
 export function download(filename, text, mime = 'text/plain') {

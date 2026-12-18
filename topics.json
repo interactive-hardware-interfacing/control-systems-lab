@@ -15,6 +15,10 @@
     {
       "id": "D",
       "title": "D. Optimal and predictive"
+    },
+    {
+      "id": "E",
+      "title": "E. Vehicles on a track"
     }
   ],
   "tabs": [
@@ -147,6 +151,36 @@
       "status": "planned",
       "phase": 4,
       "summary": "Park a cart at a wall without crossing it, under force limits."
+    },
+    {
+      "id": "cornering",
+      "num": 15,
+      "unit": "E",
+      "title": "Cornering physics",
+      "status": "ready",
+      "summary": "One curve, one speed. Type in the speed, the curve's radius, the road surface and the car's balance, press Run, and see whether the car holds the line, runs wide or spins, against the textbook limit √(μgR).",
+      "challenge": "On a wet road (μ = 0.6), with a 50 m curve, 55% of the weight on the front and new tyres, find the highest entry speed at which the car holds the curve, to within 1 km/h.",
+      "theory": "<h3>Why a curve has a speed limit</h3><p>To follow a circle of radius R at speed v, the car must accelerate sideways at v²/R. Only the tyres can push it sideways, and their grip is limited to about μ times the weight, where μ is the friction coefficient (about 1 on dry asphalt, 0.6 wet, 0.3 snow, 0.1 ice). So</p><p class='eq'>v² / R ≤ μ g &nbsp; ⇒ &nbsp; v<sub>max</sub> = √(μ g R)</p><p>Doubling the radius raises the limit by only √2; halving the grip lowers it by √2. Speed matters most: the force needed grows with v².</p><h3>Slip angle</h3><p>A tyre only pushes sideways when it rolls at a small angle to the way it points: the slip angle. The force grows with slip angle, peaks a few degrees later, then falls a little as the tyre slides. Push past the peak and more steering gives less grip, not more.</p><h3>Understeer and oversteer</h3><p>If the front tyres reach their limit first, steering more does nothing and the car runs wide: understeer. If the rear tyres go first, the back swings out and the car spins: oversteer. Worn rear tyres make a car oversteer; worn front tyres, understeer. Below the limit, weight balance sets how much steering a curve needs; the understeer gradient K says how many extra degrees of steering each g of sideways acceleration takes.</p><h3>The model</h3><p>A dynamic bicycle model: front and rear wheels each lumped into one, with sideways and forward speed, yaw rate, and tyres that follow Pacejka's “magic formula”. The driver steers with feedforward from the curve's curvature plus feedback on the distance from the centre line, and traction control stops the engine spending grip the rear tyres need.</p>"
+    },
+    {
+      "id": "lap",
+      "num": 16,
+      "unit": "E",
+      "title": "Steering around a lap",
+      "status": "ready",
+      "summary": "A full lap with a steering controller: pure pursuit (aim at a point ahead) or Stanley (point the wheels along the track and correct the error). Set the lookahead or gain and the speed, run a lap, and look at the line error all the way round.",
+      "challenge": "On the Club circuit, dry, at 35 km/h with pure pursuit, find a lookahead that completes a clean lap with the car never more than 0.55 m from the centre line.",
+      "theory": "<h3>Pure pursuit</h3><p>Pick the point on the path a distance L<sub>d</sub> ahead, and steer onto the circular arc from the rear axle through that point:</p><p class='eq'>δ = atan(2 L sin α / L<sub>d</sub>)</p><p>where L is the wheelbase and α the angle to the target point. A short lookahead corrects errors quickly but over-reacts: with any delay in the steering the car weaves, and at higher speed the weave grows. A long lookahead is smooth but aims across the inside of every curve, so the car cuts corners. Good lookaheads grow with speed.</p><h3>Stanley</h3><p>Used by Stanford's 2005 DARPA Grand Challenge winner. Point the front wheels along the path, then add a correction for the front axle's distance e from it:</p><p class='eq'>δ = (θ<sub>path</sub> − θ<sub>car</sub>) − atan(k e / v)</p><p>Dividing by speed makes the correction gentler when the car is fast. Too large a k reacts so hard that the steering lag turns it into oscillation.</p><h3>Why the steering lag matters</h3><p>The wheels follow the controller's command with a 0.15 s lag, standing for the steering system and the driver's hands. Every real loop has some delay, and delay is what turns an eager controller into an oscillating one (tab 7, when it is built, shows the same with sampling).</p><h3>Where this goes next</h3><p>Robotics and autonomous-vehicle courses use both controllers; model predictive control (tab 13) plans the steering over a horizon instead.</p>"
+    },
+    {
+      "id": "planning",
+      "num": 17,
+      "unit": "E",
+      "title": "Speed planning",
+      "status": "ready",
+      "summary": "Brake before each curve so the car arrives at a speed the tyres can hold, then accelerate out. Choose how much of the grip to use, how hard to brake and accelerate, run a lap, and compare the planned and actual speed.",
+      "challenge": "On the Club circuit, dry, plan a lap faster than 39 s that stays on the road without spinning.",
+      "theory": "<h3>A speed limit at every point</h3><p>From tab 15, a curve of radius R allows at most √(a R), where a is the sideways acceleration you are willing to use. Along a track the radius changes, so each point gets its own limit, written with the curvature κ = 1/R:</p><p class='eq'>v<sub>max</sub>(s) = √(a / |κ(s)|)</p><h3>Braking takes distance</h3><p>A car cannot drop from 120 to 50 km/h at the corner's edge. Braking at deceleration b, the speed obeys v² = v<sub>0</sub>² − 2 b d, so a sweep backwards from each curve limits the speed before it. A sweep forwards does the same for acceleration out of curves. What is left is the fastest profile that respects all three limits.</p><h3>Using the grip</h3><p>Planning with 100% of μg leaves nothing for errors: the tyres are at their limit through every curve. Racing drivers use nearly all of it; road cars and autonomous vehicles keep a margin. The same tyres must brake and turn (the friction circle), so braking late into a curve spends grip the turn needs.</p><h3>The driver</h3><p>Steering is done by the expert driver from tab 15, so this tab is only about speed. The speed controller follows the plan a little ahead of the car, so braking starts before each curve.</p>"
     }
   ]
 }

@@ -53,3 +53,35 @@ The answer notes below are visible to anyone who opens the repository. If that m
 **Variations:** without noise, how narrow can the band be before switching exceeds 8 per hour?; estimate the heater's duty cycle from the heat balance (loss at 21 °C is (21 − 5)/0.01 = 1.6 kW of 2.5 kW, so 64%) and compare with the readout.
 
 **Link forward:** the digital logic lab's debouncing tab (Schmitt trigger); PID (tab 6) for a controller that modulates instead of switching.
+
+## 15. Cornering physics
+
+**Goals:** why a curve has a speed limit, √(μgR); friction coefficients of real surfaces; slip angle and the tyre's peak; understeer and oversteer; reading a simulation against a formula.
+
+**In class:** start wet (μ = 0.6), 50 m curve. Run 50, 60 and 70 km/h and compare each with the textbook 62 km/h. Then set 60 km/h with rear tyres at 80%: it spins. Put the rear back to 100% and the front to 80%: it runs wide. Point at the grip-used plot each time: whichever axle reaches 100% first decides how the car fails.
+
+**Challenge note:** with wet road, a 50 m curve, 55% front and new tyres, the car holds up to 62 km/h and spins at 63; any holding run at 61 km/h or more passes. The formula gives 61.8 km/h. The run history makes the search visible: a good answer brackets the limit (a hold at 62, a failure at 63).
+
+**Why the simulation matches the formula so closely:** the expert driver steers with curvature feedforward and traction control stops the engine spending rear grip, so the limit is the tyres'. Without weight transfer (the model has none), front and rear reach their limits at the same sideways acceleration on equal tyres; weight balance changes how much steering the curve needs below the limit (the understeer gradient shown under the inputs), not where the limit is. That is a deliberate simplification, listed on the About page.
+
+**Variations:** predict the limit on ice for a 30 m curve before running it; find how worn the rear tyres can be before the car spins at 55 km/h; double the radius and check the √2 rule.
+
+## 16. Steering around a lap
+
+**Goals:** path-following controllers used on real robots and autonomous cars; the lookahead/gain trade-off; how delay turns an eager controller into an oscillating one.
+
+**In class:** Club circuit, 35 km/h, pure pursuit. Run lookahead 20 m (smooth but cutting every corner: steady offsets on the line-error plot), then 1.5 m (weaving: ripples on both plots), then 3 m. Switch to Stanley and sweep k the same way. Then raise the speed to 40 km/h: a 2 m lookahead, fine at 35 km/h, now weaves to about 5.5 m off the line.
+
+**Challenge note:** at 35 km/h, lookaheads from 2 to 5 m pass (the box accepts 0.5 m steps); 1.5 m weaves and 5.5 m or more cuts corners past 0.55 m. The weave only exists because the steering lags its command by 0.15 s.
+
+**Variations:** find the best Stanley gain at 35 km/h and compare its worst error with pure pursuit's; on the oval, compare 60 and 80 km/h: at 60 km/h a 5 m lookahead is best, while at 80 km/h anything under about 16 m spins the car (a rule of thumb is a lookahead proportional to speed).
+
+## 17. Speed planning
+
+**Goals:** speed limits from curvature; braking distance from v² = v₀² − 2bd; the forward-backward sweep used in vehicle and robot motion planning; trading margin for time.
+
+**In class:** run the defaults (60% of the grip, 0.4 g braking): clean but slow. Raise the grip to 100%: much faster. Go to 130%: the car leaves the road or spins. Compare the planned and actual speed plots: where the car cannot follow the plan, the tyres or the engine are at their limit.
+
+**Challenge note:** a clean lap under 39 s on the dry Club circuit needs at least 90% of the grip with braking of 0.6 g or more (38.8–39.1 s), or 95–100% with any braking from 0.4 g; 105% or more spins. The best constant speed that stays on the road (about 40 km/h) laps in about 65 s, a point worth making explicitly.
+
+**Variations:** find the fastest clean lap on a wet road; with 100% of the grip, how much lap time does braking at 0.4 g instead of 1 g cost, and why so little? (Most of the lap time is set by the curves, not the straights.)

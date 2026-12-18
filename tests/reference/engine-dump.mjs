@@ -2,7 +2,8 @@
 // Prints the engine's simulations of each plant as JSON, with the parameters used, for check.py to
 // compare against SciPy solving the same equations.
 //   node tests/reference/engine-dump.mjs
-import { simulate } from '../../engine/sim.js';
+import { simulate, rk4Step } from '../../engine/sim.js';
+import { bicycle, CAR } from '../../engine/vehicle.js';
 import * as P from '../../engine/plants.js';
 import { flatRoadForce } from '../../engine/plants.js';
 
@@ -27,5 +28,23 @@ for (const p of [{ R: 5, L: 0.1, C: 1e-4 }, { R: 60, L: 0.1, C: 1e-4 }, { R: 200
   const road = { start: 250, ramp: 60, length: 350, grade: 0.06 };
   const m = 1600, F0 = flatRoadForce({ m: 1200 }, 100 / 3.6);
   add('car', { m, road, F0, v0: 100 / 3.6, CdA: 0.7, rho: 1.2, Crr: 0.012, tauEngine: 0.5 }, P.car({ m, road, v0: 100 / 3.6, F0 }), F0, 50, 0.01);
+}
+{
+  // the track car, open loop: a steering command and engine or brake force held fixed, from 20 m/s.
+  // Hard enough steering to push the tyres past their peak, so the nonlinear part is exercised.
+  for (const [steer, Fx, carOpts] of [[0.03, 800, { mu: 1 }], [0.12, 0, { mu: 0.6, frontShare: 0.45 }], [0.04, -3000, { mu: 0.8, rearGrip: 0.85 }]]) {
+    const car = { ...CAR, ...carOpts };
+    const m = bicycle(car);
+    let x = [0, 0, 0, 20, 0, 0, 0];
+    const t = [], X = [];
+    const dt = 0.002;
+    for (let k = 0; k <= 3000; k++) {
+      if (k % 10 === 0) { t.push(k * dt); X.push(x.slice()); }
+      x = rk4Step(m.f, k * dt, x, [steer, Fx], dt);
+      // stay where the model is used: the tabs stop a run once the car is 45 degrees to its path
+      if (Math.abs(Math.atan2(x[4], x[3])) > Math.PI / 4 || x[3] < 1) throw new Error(`reference case ${steer}/${Fx} leaves the model's range`);
+    }
+    cases.push({ kind: 'bicycle', params: { ...car, steer, Fx }, input: Fx, t, states: X });
+  }
 }
 process.stdout.write(JSON.stringify(cases));

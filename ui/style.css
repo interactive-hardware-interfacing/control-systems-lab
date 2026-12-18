@@ -280,3 +280,16 @@ svg.anim text { fill: var(--muted); font-size: 12px; font-family: var(--mono); }
   .slider { grid-template-columns: 1fr 72px; }
   .slider input[type="range"] { grid-column: 1 / -1; grid-row: 2; width: 100%; }
 }
+
+/* ---------- Track tabs ---------- */
+.numfield { display: inline-flex; flex-direction: column; gap: 3px; font-size: 14px; }
+.numfield small { color: var(--muted); }
+.numfield input { font-family: var(--mono); }
+.inputs { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; }
+svg.track-view { width: 100%; height: auto; display: block; }
+table.runs { font-size: 13px; }
+table.runs td, table.runs th { padding: 3px 8px; }
+.stale { color: var(--x); font-size: 14px; }
+.outcome { font-weight: 650; }
+.outcome.good { color: var(--good); }
+.outcome.bad { color: var(--bad); }

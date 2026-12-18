@@ -3,6 +3,8 @@
 
   python3 tests/reference/check.py
 
+The track car (a dynamic bicycle model with magic-formula tyres) is written out again here from its
+documented equations and solved with solve_ivp, at hard steering that takes the tyres past their peak.
 Linear plants (RC, DC motor speed, mass-spring-damper, series RLC, the heated room) are written
 here as state-space matrices from their physical parameters and solved exactly with the matrix
 exponential (scipy.linalg.expm): for a constant input u,
@@ -73,7 +75,57 @@ def car_rhs(p, u):
     return f
 
 
+SHAPE = 1.4
+
+
+def bicycle_rhs(p):
+    """The track car (engine/vehicle.js) written out again from its documented equations."""
+    m, Iz, L, share = p["m"], p["Iz"], p["L"], p["frontShare"]
+    b = share * L
+    a = L - b
+    Fzf, Fzr = m * G * share, m * G * (1 - share)
+    muF, muR = p["mu"] * p["frontGrip"], p["mu"] * p["rearGrip"]
+    Cf, Cr, tau = p["Cf"], p["Cr"], p["tauSteer"]
+
+    def tyre(C, alpha, Fmax):
+        if Fmax <= 0:
+            return 0.0
+        B = C / (SHAPE * Fmax)
+        return Fmax * math.sin(SHAPE * math.atan(B * alpha))
+
+    def f(t, x):
+        X, Y, psi, vx, vy, r, d = x
+        Fx = p["Fx"]
+        FxF, FxR = (0.0, Fx) if Fx >= 0 else (Fx * share, Fx * (1 - share))
+        v = max(vx, 0.5)
+        aF = d - math.atan2(vy + a * r, v)
+        aR = -math.atan2(vy - b * r, v)
+        capF = math.sqrt(max(0.0, (muF * Fzf) ** 2 - FxF ** 2))
+        capR = math.sqrt(max(0.0, (muR * Fzr) ** 2 - FxR ** 2))
+        fxF = math.copysign(min(abs(FxF), muF * Fzf), FxF)
+        fxR = math.copysign(min(abs(FxR), muR * Fzr), FxR)
+        Fyf, Fyr = tyre(Cf, aF, capF), tyre(Cr, aR, capR)
+        drag = 0.5 * p["rho"] * p["CdA"] * vx * abs(vx)
+        Fxb = fxF * math.cos(d) - Fyf * math.sin(d) + fxR - drag
+        Fyb = fxF * math.sin(d) + Fyf * math.cos(d) + Fyr
+        Mz = a * (fxF * math.sin(d) + Fyf * math.cos(d)) - b * Fyr
+        return [vx * math.cos(psi) - vy * math.sin(psi), vx * math.sin(psi) + vy * math.cos(psi), r,
+                Fxb / m + vy * r, Fyb / m - vx * r, Mz / Iz, (p["steer"] - d) / tau]
+    return f
+
+
 for c in cases:
+    if c["kind"] == "bicycle":
+        p, t = c["params"], np.array(c["t"])
+        sol = integrate.solve_ivp(bicycle_rhs(p), (0, t[-1]), [0, 0, 0, 20, 0, 0, 0], t_eval=t,
+                                  method="DOP853", rtol=1e-11, atol=1e-11, max_step=0.01)
+        ours = np.array(c["states"]).T
+        err = max(np.max(np.abs(ours[i] - sol.y[i])) / max(np.ptp(sol.y[i]), 1e-9) for i in range(7))
+        name = f"bicycle steer {p['steer']} Fx {p['Fx']} mu {p['mu']} front {p['frontShare']} rear grip {p['rearGrip']}"
+        print(f"{'ok ' if err < 1e-6 else 'BAD'} {err:.1e}  {name}")
+        if err >= 1e-6:
+            failures.append(name)
+        continue
     t, y = np.array(c["t"]), np.array(c["y"])
     if c["kind"] == "car":
         p = c["params"]

@@ -11,6 +11,9 @@ const HOW = {
   'open-closed': 'The car is m v\u2032 = F \u2212 drag \u2212 rolling resistance \u2212 m g sin\u03b8, with aerodynamic drag \u00bd\u03c1CdA v\u00b2 and an engine that delivers a commanded force through a 0.5 s lag. It is integrated with RK4 in 10 ms steps; the controller reads the (optionally noisy) speed every 0.1 s and holds its command in between. Both cars drive the same road.',
   'first-order': 'Each system is integrated with RK4 at 1/6000 of the plot\u2019s length per step. The motor model neglects the coil\u2019s inductance and uses fixed viscous friction b = 10\u207b\u2075 N\u00b7m\u00b7s. The 63.2% time is found where the simulated curve crosses that level. The mystery box is a first-order system with one of 64 gain and time-constant pairs, picked at random.',
   'second-order': 'Integrated with RK4, with the step size kept well inside RK4\u2019s stability limit for the fastest pole. Overshoot, rise, peak and settling times are measured from the simulated curve, not from the formulas, which are shown beside them for comparison.',
+  cornering: 'A dynamic bicycle model (sideways and forward speed, yaw rate, a 0.15 s steering lag) with Pacejka magic-formula tyres and a friction circle, integrated with RK4 in 5 ms steps. Loads are static: no weight transfer or suspension. The driver steers with curvature feedforward plus Stanley feedback every 20 ms; traction control limits the engine force to the grip the rear tyres have spare. The run stops if the car is 4 m off the road or turned 45\u00b0 to its path.',
+  lap: 'The same car and integrator. Pure pursuit and Stanley run every 20 ms on the measured position (no sensor noise); a speed controller holds the set speed. Line error is measured from the centre of the car to the nearest point of the centre line.',
+  planning: 'The speed plan comes from the track\u2019s curvature by a backward sweep (braking) and a forward sweep (accelerating), over two laps so the end of the lap brakes for the start. The car follows it 0.6 s ahead with the speed controller, and the expert driver from tab 15 steers.',
   'on-off': 'Two heat stores (room and radiator) integrated with RK4 in 1 s steps over four hours. The thermostat reads the sensor every 10 s; with noise on, each reading gets Gaussian noise (seeded, so the same settings always give the same run). Figures exclude the first hour, while the room warms up.',
 };
 
@@ -27,8 +30,8 @@ const GENERAL = [
   {
     id: 'checks', title: 'How the numbers are checked',
     items: [
-      'Engine tests (npm test) compare the simulation with closed-form answers: RK4 against e^\u2212t and its fourth-order error, the RC and motor step responses against 1 \u2212 e^(\u2212t/\u03c4), second-order overshoot and peak time against their formulas for \u03b6 from 0.1 to 0.9, under-, critically and over-damped responses against the exact solution, the cruise car\u2019s steady speed against its force balance, and the thermostat\u2019s on and off times against the first-order formula.',
-      'Reference checks in Python compare step responses of every plant with SciPy\u2019s solver, computed independently from the same physical parameters.',
+      'Engine tests (npm test) compare the simulation with closed-form answers: RK4 against e^\u2212t and its fourth-order error, the RC and motor step responses against 1 \u2212 e^(\u2212t/\u03c4), second-order overshoot and peak time against their formulas for \u03b6 from 0.1 to 0.9, under-, critically and over-damped responses against the exact solution, the cruise car\u2019s steady speed against its force balance, the thermostat\u2019s on and off times against the first-order formula, and the track car\u2019s steady cornering against the yaw-rate gain v / (L + K v\u00b2).',
+      'Reference checks in Python compare every plant, the track car included, with SciPy solving the same equations written out independently.',
       'Browser tests (Playwright) open every tab, fail on any console error, solve each challenge by clicking as a student would, drag sliders, and check the layout at phone width. They run on the source and on the exact copy that is published.',
       'All of these run on every change to the repository, and the site is only updated when they pass.',
     ],
@@ -36,7 +39,8 @@ const GENERAL = [
   {
     id: 'simplifications', title: 'Deliberate simplifications',
     items: [
-      'Plants are low-order models: no gears or wheel slip for the car, no coil inductance for the motor speed tab, two lumped heat stores for the room.',
+      'Plants are low-order models: no gears or wheel slip for the cruise-control car, no coil inductance for the motor speed tab, two lumped heat stores for the room.',
+      'The track car is a bicycle model: left and right wheels are lumped, there is no weight transfer between axles or sides, and the road is flat. Real cars lose a little grip to weight transfer, so their limits sit a bit below the model\u2019s.',
       'Sensor noise is white and Gaussian; real sensors also have offset, drift and quantization.',
       'Controllers are ideal apart from their sample time: no computation delay or quantized output.',
       'Hardware stays out of this lab: everything is simulated in the page.',
@@ -49,7 +53,7 @@ export function renderAbout(topics, go) {
   const ready = topics.tabs.filter(t => t.status === 'ready');
   const tabLink = (t, text) => h('a', { href: `#/${t.id}`, class: 'link', onclick: e => { e.preventDefault(); go(t.id); } }, text);
   page.append(
-    h('p', null, 'Browser simulations for an introduction to feedback control: open and closed loops, first- and second-order systems and on-off control, with PID, stability analysis and model predictive control to follow. Every tab runs a physical system (a car, a circuit, a motor, a room) simulated in the page: no hardware, account or install is needed.'),
+    h('p', null, 'Browser simulations for an introduction to feedback control: open and closed loops, first- and second-order systems, on-off control, and cars on a track (cornering, steering controllers, speed planning), with PID, stability analysis and model predictive control to follow. Every tab runs a physical system (a car, a circuit, a motor, a room) simulated in the page: no hardware, account or install is needed.'),
     h('p', null, 'Each tab has its controls, a live circuit or plot, a challenge that checks itself, and theory notes. Every setup can be shared as a link.'));
 
   const nav = h('nav', { class: 'about-nav', 'aria-label': 'On this page' });

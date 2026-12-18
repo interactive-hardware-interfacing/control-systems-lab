@@ -26,7 +26,7 @@ const passed = page => expect(page.locator('#challengeBadge')).toHaveText('Passe
 test('every tab loads; planned tabs say when they are coming', async ({ page }) => {
   await page.goto('index.html');
   const ids = await page.$$eval('.sidebar a[data-tab]', as => as.map(a => a.dataset.tab));
-  expect(ids.length).toBe(14);
+  expect(ids.length).toBe(17);
   for (const id of ids) {
     await open(page, id);
     await expect(page.locator('#tabBody')).not.toBeEmpty();
@@ -101,6 +101,89 @@ test('4 on-off: no band chatters, a wide band swings too far, a middle band pass
   await expect(msg(page)).toContainText('Narrow the band');
   await setNum(page, 'oo-band', 0.7);
   await passed(page);
+});
+
+const fillNum = async (page, k, v) => { await page.fill(key(k), String(v)); await page.press(key(k), 'Enter'); };
+const run = async (page, prefix) => {
+  await click(page, `${prefix}-run`);
+  await expect(page.locator('.outcome')).toBeVisible();
+};
+
+test('15 cornering: too fast fails, the limit passes, and runs are listed', async ({ page }) => {
+  await open(page, 'cornering');
+  await expect(page.locator('#tabBody')).toContainText('No runs yet');
+  await fillNum(page, 'co-speed', 70);
+  await run(page, 'co');
+  await expect(page.locator('.outcome')).not.toContainText('held the line');
+  await expect(msg(page)).toContainText('Fastest hold so far: none');
+  await fillNum(page, 'co-speed', 62);
+  await expect(page.locator('.stale')).toBeVisible(); // changed since the last run
+  await run(page, 'co');
+  await expect(page.locator('.outcome')).toContainText('held the line');
+  await expect(page.locator('table.runs tbody tr')).toHaveCount(2);
+  await passed(page);
+});
+
+test('15 cornering: worn rear tyres spin, worn front tyres run wide', async ({ page }) => {
+  await open(page, 'cornering');
+  await fillNum(page, 'co-speed', 60);
+  await fillNum(page, 'co-gripR', 80);
+  await run(page, 'co');
+  await expect(page.locator('.outcome')).toContainText('spun');
+  await fillNum(page, 'co-gripR', 100);
+  await fillNum(page, 'co-gripF', 80);
+  await run(page, 'co');
+  await expect(page.locator('.outcome')).toContainText('ran wide');
+});
+
+test('16 lap: a long lookahead cuts corners, a very short one weaves, a moderate one passes', async ({ page }) => {
+  await open(page, 'lap');
+  await run(page, 'lp'); // default lookahead 10 m
+  await expect(msg(page)).toContainText('more than 0.55 m');
+  await fillNum(page, 'lp-lookahead', 1.5);
+  await run(page, 'lp');
+  await expect(msg(page)).toContainText('Last try (lookahead 1.5 m)');
+  await expect(page.locator('#challengeBadge')).toHaveText('Not yet');
+  await fillNum(page, 'lp-lookahead', 3);
+  await run(page, 'lp');
+  await passed(page);
+});
+
+test('16 lap: the replay can be scrubbed and the CSV holds the lap', async ({ page }) => {
+  await open(page, 'lap');
+  await run(page, 'lp');
+  await fillNum(page, 'lp-t', 20);
+  await expect(page.locator(key('lp-t'))).toHaveValue('20');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#exportCsv').click()]);
+  const text = await (await dl.createReadStream()).toArray().then(chunks => Buffer.concat(chunks).toString());
+  const lines = text.trim().split('\n');
+  expect(lines[0]).toContain('line_error_m');
+  expect(lines.length).toBeGreaterThan(1000);
+});
+
+test('17 speed planning: a cautious plan is too slow, a bold one passes', async ({ page }) => {
+  await open(page, 'planning');
+  await run(page, 'pl'); // defaults: 60% of the grip
+  await expect(msg(page)).toContainText('Best clean lap so far');
+  await fillNum(page, 'pl-grip', 90);
+  await fillNum(page, 'pl-brake', 0.8);
+  await run(page, 'pl');
+  await passed(page);
+  await fillNum(page, 'pl-grip', 130);
+  await run(page, 'pl');
+  await expect(page.locator('.outcome')).not.toHaveText('clean');
+});
+
+test('typing is not undone by an animation, and out-of-range numbers are clamped in the box', async ({ page }) => {
+  await open(page, 'lap');
+  await run(page, 'lp'); // starts a replay that redraws the tab 20 times a second
+  await page.locator(key('lp-speed')).click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('999', { delay: 120 }); // slower than the redraws
+  await expect(page.locator(key('lp-speed'))).toHaveValue('999');
+  await page.keyboard.press('Enter');
+  await expect(page.locator(key('lp-speed'))).toHaveValue('150'); // the maximum
+  expect(decodeURIComponent(await page.evaluate(() => location.hash))).toContain('"speed":150');
 });
 
 test('a slider can be dragged: the plot follows while the drag goes on', async ({ page }) => {
@@ -234,6 +317,8 @@ test('no horizontal overflow on a phone', async ({ page }) => {
   for (const id of [...ids, 'about']) {
     if (id === 'about') await page.goto('index.html#/about'), await expect(page.locator('#tabTitle')).toHaveText('About the Control Systems Lab');
     else await open(page, id);
+    const runBtn = page.locator('[data-key$="-run"]');
+    if (await runBtn.count()) { await runBtn.click(); await expect(page.locator('.outcome')).toBeVisible(); } // with results and a runs table
     const w = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(w, id).toBeLessThanOrEqual(390);
   }

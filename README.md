@@ -1,6 +1,6 @@
 # Control Systems Lab
 
-Browser-only labs for an introduction to feedback control. Students change gains, time constants and damping on simulated physical systems (a car on a hill, RC circuits, DC motors, a mass on a spring, a heated room) on their own laptop or Chromebook. No hardware, accounts or installs are needed.
+Browser-only labs for an introduction to feedback control. Students change gains, time constants and damping on simulated physical systems (a car on a hill, RC circuits, DC motors, a mass on a spring, a heated room, a car on a race track) on their own laptop or Chromebook. No hardware, accounts or installs are needed.
 
 It follows the same pattern as the other labs in this organization (digital-logic-lab, intro-emf-lab, led-iv-lab): one topic per tab, plain HTML and JavaScript, hosted on GitHub Pages.
 
@@ -22,8 +22,11 @@ It follows the same pattern as the other labs in this organization (digital-logi
 | 12 | C | State space | Phase 3 |
 | 13 | D. Optimal and predictive | Basic MPC, closed loop | Phase 4 |
 | 14 | D | MPC challenge | Phase 4 |
+| 15 | E. Vehicles on a track | Cornering physics: one curve, speed, radius, grip and balance in; held the line, ran wide or spun out, against √(μgR) | Ready |
+| 16 | E | Steering around a lap: pure pursuit or Stanley on an oval and a club circuit | Ready |
+| 17 | E | Speed planning: braking for curves from a curvature-based speed profile | Ready |
 
-Every ready tab has the same four parts: controls, live plots, a Challenge box with an automatic check, and a Theory drawer. Planned tabs appear in the sidebar marked "soon".
+Every ready tab has the same four parts: controls, live plots, a Challenge box with an automatic check, and a Theory drawer. Planned tabs appear in the sidebar marked "soon". In Unit E students type numbers and press Run: each run is replayed on a top view of the track, and the last eight runs are listed so they can be compared.
 
 The **About** button opens a page describing each tab, how it is simulated, how the numbers are checked, and what is deliberately simplified. Its text lives in `ui/about.js`, next to the per-tab notes on how each simulation works; update them together when a tab changes. **Source** links to this repository. **Report** opens a menu of issue forms (typo or wording, something broken, a result that looks wrong, a challenge that won't pass, an idea); each opens on GitHub with the tab and the page's link filled in. The forms are in `.github/ISSUE_TEMPLATE/` and use GitHub's default labels (`documentation`, `bug`, `question`, `enhancement`). If you rename a form file, update `REPORTS` in `ui/app.js`.
 
@@ -59,6 +62,8 @@ Passed challenges are ticked in the sidebar. The ticks are kept in the browser's
 
 Each plant is a set of differential equations in SI units (`engine/plants.js`), integrated with fixed-step fourth-order Runge-Kutta (`engine/sim.js`). The controller runs only at its own sample times and holds its output in between (a zero-order hold), as a microcontroller would. Sensor noise is Gaussian and seeded, so the same settings always give the same run. Experiments shared by a tab and its tests (cruise control, thermostat) live in `engine/scenarios.js`.
 
+The track car (`engine/vehicle.js`) is a dynamic bicycle model: forward and sideways speed, yaw rate and a 0.15 s steering lag, with Pacejka magic-formula tyres and a friction circle on each axle. `engine/track.js` builds tracks from straights and arcs, finds the nearest point on the centre line, and plans speed profiles; `engine/drive.js` has the steering controllers (pure pursuit, Stanley, and an expert driver with curvature feedforward), a speed controller with traction control, and the run loop.
+
 ## Tests
 
 There are three suites, and GitHub Actions runs them all on every push and pull request (`.github/workflows/test.yml`).
@@ -77,6 +82,9 @@ They compare the engine with closed-form answers, not with itself:
 - Second-order overshoot and peak time against their formulas for ζ from 0.1 to 0.9; under-, critically and over-damped RLC responses against the exact solution; rise and settling times of a first-order step against ln 9·τ and ln 50·τ.
 - The cruise car's steady speed on a long hill against its force balance; throttle jitter proportional to the gain; with the force limit on, no gain holds speed on a hill the engine cannot climb.
 - The thermostat's on and off times against the first-order formula; hysteresis stopping noise-driven chatter.
+- Tracks: both close exactly; curvature, nearest-point offsets and the speed profile's limits (including its peak speed, worked out by hand).
+- The car: the tyre's slope, peak and sliding force; steady cornering against the yaw-rate gain v / (L + K v²) for under-, over- and neutral-steer cars; sideways acceleration never above μg; the expert driver within 5% of √(μgR), and never past it in the curve; worn rear tyres spin, worn front tyres run wide.
+- Every challenge's passing range, so a model change cannot quietly make one impossible.
 
 **Browser tests.** Playwright opens every tab, fails on any console error, solves each challenge by clicking as a student would (including a wrong answer first), drags a slider, exports a CSV, feeds every tab broken shared links, and checks the layout at phone width:
 
@@ -96,7 +104,7 @@ node scripts/build-site.mjs _site test && SITE_DIR=_site npm run test:browser
 
 If a browser test fails in CI, the HTML report is attached to the run as an artifact.
 
-**Reference checks.** `tests/reference/check.py` writes every linear plant (RC, DC motor, mass-spring-damper, series RLC, heated room) as state-space matrices from its physical parameters and solves it exactly with SciPy's matrix exponential; the nonlinear car is solved with SciPy's `solve_ivp` at tight tolerances. Each engine trajectory must match to 10<sup>−6</sup> of its range (they agree to about 10<sup>−10</sup>). It needs Python 3, NumPy and SciPy:
+**Reference checks.** `tests/reference/check.py` writes every linear plant (RC, DC motor, mass-spring-damper, series RLC, heated room) as state-space matrices from its physical parameters and solves it exactly with SciPy's matrix exponential; the nonlinear cars (cruise control, and the track car at steering hard enough to push the tyres past their peak) are written out again in Python and solved with SciPy's `solve_ivp` at tight tolerances. Each engine trajectory must match to 10<sup>−6</sup> of its range (they agree to about 10<sup>−10</sup>). It needs Python 3, NumPy and SciPy:
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r tests/reference/requirements.txt
@@ -108,8 +116,10 @@ python3 -m venv .venv && .venv/bin/pip install -r tests/reference/requirements.t
 ```
 index.html          tab shell
 topics.json         tab list, summaries, challenge text, theory notes
-engine/             pure JS: sim (RK4, sampled controller, noise), plants, metrics, scenarios
-ui/                 app.js (router, URL state), lab.js (name and repository), components, styles
+engine/             pure JS: sim (RK4, sampled controller, noise), plants, metrics, scenarios,
+                    track, vehicle (bicycle model, tyres), drive (steering, speed control, laps)
+ui/                 app.js (router, URL state), lab.js (name and repository), components, styles,
+                    drive-ui.js (number inputs, Run and replay, run history, track view)
 ui/tabs/<id>.js     one module per tab
 tests/              node:test unit tests for engine/
 tests/browser/      Playwright tests for every tab

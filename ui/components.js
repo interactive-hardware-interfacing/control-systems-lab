@@ -30,7 +30,12 @@ export function slider({ label, unit = '', value, min, max, step, log = false, k
     }),
     h('input', {
       type: 'number', id: `${key}-n`, 'data-key': `${key}-n`, min, max, step: 'any', value: shown,
-      onchange: e => { const v = Number(e.target.value); onChange(Number.isFinite(v) ? Number(Math.min(max, Math.max(min, v)).toPrecision(10)) : value); },
+      onchange: e => {
+        const v = Number(e.target.value);
+        const kept = Number.isFinite(v) && e.target.value.trim() !== '' ? Number(Math.min(max, Math.max(min, v)).toPrecision(10)) : value;
+        e.target.value = String(kept); // show the clamped value now: the box keeps focus, so a redraw will not
+        onChange(kept);
+      },
     }));
 }
 
