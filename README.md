@@ -20,13 +20,13 @@ It follows the same pattern as the other labs in this organization (digital-logi
 | 10 | C | Root locus: closed-loop poles as the gain rises, for two textbook loops and the tab 5 motor | Ready |
 | 11 | C | Bode and margins: gain and phase margins, and how a loop delay eats phase margin | Ready |
 | 12 | C | State space: phase portraits from eigenvalues, then pole placement that balances the cart-pole and brings it home | Ready |
-| 13 | D. Optimal and predictive | Basic MPC, closed loop | Phase 4 |
-| 14 | D | MPC challenge | Phase 4 |
+| 13 | D. Optimal and predictive | Basic MPC, closed loop: a cart moved 1 m by plans N steps ahead, replanned every step or played back once, with force and position limits and a wrong model | Ready |
+| 14 | D | MPC challenge: park a cart arriving at 2 m/s against a wall without touching it, under a 6 N force limit | Ready |
 | 15 | E. Vehicles on a track | Cornering physics: one curve, speed, radius, grip and balance in; held the line, ran wide or spun out, against √(μgR) | Ready |
 | 16 | E | Steering around a lap: pure pursuit or Stanley on an oval and a club circuit | Ready |
 | 17 | E | Speed planning: braking for curves from a curvature-based speed profile | Ready |
 
-Every ready tab has the same four parts: controls, live plots, a Challenge box with an automatic check, and a Theory drawer. Planned tabs appear in the sidebar marked "soon". In Unit E students type numbers and press Run: each run is replayed on a top view of the track, and the last eight runs are listed so they can be compared.
+Every ready tab has the same four parts: controls, live plots, a Challenge box with an automatic check, and a Theory drawer. A planned tab would appear in the sidebar marked "soon"; at the moment every tab is ready. In Unit E students type numbers and press Run: each run is replayed on a top view of the track, and the last eight runs are listed so they can be compared.
 
 The **About** button opens a page describing each tab, how it is simulated, how the numbers are checked, and what is deliberately simplified. Its text lives in `ui/about.js`, next to the per-tab notes on how each simulation works; update them together when a tab changes. **Source** links to this repository. **Report** opens a menu of issue forms (typo or wording, something broken, a result that looks wrong, a challenge that won't pass, an idea); each opens on GitHub with the tab and the page's link filled in. The forms are in `.github/ISSUE_TEMPLATE/` and use GitHub's default labels (`documentation`, `bug`, `question`, `enhancement`). If you rename a form file, update `REPORTS` in `ui/app.js`.
 
@@ -63,6 +63,8 @@ Passed challenges are ticked in the sidebar. The ticks are kept in the browser's
 Each plant is a set of differential equations in SI units (`engine/plants.js`), integrated with fixed-step fourth-order Runge-Kutta (`engine/sim.js`). The controller runs only at its own sample times and holds its output in between (a zero-order hold), as a microcontroller would. Sensor noise is Gaussian and seeded, so the same settings always give the same run. Experiments shared by a tab and its tests (cruise control, thermostat) live in `engine/scenarios.js`.
 
 Unit C's analysis tools are in `engine/linear.js`: polynomial roots (Durand-Kerner, polished by Newton's method), frequency response and Bode plots with an exact delay, gain and phase margins, closed loops, a first-order Padé delay, step responses of any proper transfer function (from its controllable canonical form), and small-matrix tools for eigenvalues and Ackermann pole placement. Tab 12 places poles on the cart-pole linearized about upright (`cartPoleLinear` in `engine/plants.js`) and then runs the gains on the full nonlinear model.
+
+Unit D's model predictive control is in `engine/mpc.js`. The cart (m v′ = F − b v) is discretized exactly over each 0.1 s sample, the N planned forces are the unknowns of a quadratic program (the cost and limits as functions of the forces, worked out once per run), and a small primal-dual interior-point solver with Mehrotra's predictor-corrector solves it at every sample. A position limit is soft: one slack variable, priced far above anything else, lets the controller still brake as hard as it can when no plan can keep the cart behind the limit. Each run keeps every plan it made, so the tabs can show what was planned at any moment.
 
 The track car (`engine/vehicle.js`) is a dynamic bicycle model: forward and sideways speed, yaw rate and a 0.15 s steering lag, with Pacejka magic-formula tyres and a friction circle on each axle. `engine/track.js` builds tracks from straights and arcs, finds the nearest point on the centre line, and plans speed profiles; `engine/drive.js` has the steering controllers (pure pursuit, Stanley, and an expert driver with curvature feedforward), a speed controller with traction control, and the run loop.
 
@@ -107,7 +109,7 @@ node scripts/build-site.mjs _site test && SITE_DIR=_site npm run test:browser
 
 If a browser test fails in CI, the HTML report is attached to the run as an artifact.
 
-**Reference checks.** `tests/reference/check.py` writes every linear plant (RC, DC motor speed, the full DC motor with its coil, load and sensor, mass-spring-damper, series RLC, heated room) as state-space matrices from its physical parameters and solves it exactly with SciPy's matrix exponential; the nonlinear plants (the cruise-control car, the cart-pole, the drone, and the track car at steering hard enough to push the tyres past their peak) are written out again in Python and solved with SciPy's `solve_ivp` at tight tolerances. Each engine trajectory must match to 10<sup>−6</sup> of its range (they agree to about 10<sup>−10</sup>). Unit C's tools are checked too: closed-loop poles against NumPy, Bode plots against `scipy.signal.freqs`, margins against crossings found independently, step responses against `scipy.signal.step`, and the cart-pole pole placement against `scipy.signal.place_poles`. It needs Python 3, NumPy and SciPy:
+**Reference checks.** `tests/reference/check.py` writes every linear plant (RC, DC motor speed, the full DC motor with its coil, load and sensor, mass-spring-damper, series RLC, heated room) as state-space matrices from its physical parameters and solves it exactly with SciPy's matrix exponential; the nonlinear plants (the cruise-control car, the cart-pole, the drone, and the track car at steering hard enough to push the tyres past their peak) are written out again in Python and solved with SciPy's `solve_ivp` at tight tolerances. Each engine trajectory must match to 10<sup>−6</sup> of its range (they agree to about 10<sup>−10</sup>). Unit C's tools are checked too: closed-loop poles against NumPy, Bode plots against `scipy.signal.freqs`, margins against crossings found independently, step responses against `scipy.signal.step`, and the cart-pole pole placement against `scipy.signal.place_poles`. Each MPC plan must be feasible, cost no more than SciPy's SLSQP finds, and pass an optimality certificate (non-negative multipliers on the active limits, from SciPy's `nnls`); with a long horizon and no active limits the first planned force must equal the LQR feedback from `scipy.linalg.solve_discrete_are`. It needs Python 3, NumPy and SciPy:
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r tests/reference/requirements.txt
@@ -121,10 +123,11 @@ index.html          tab shell
 topics.json         tab list, summaries, challenge text, theory notes
 engine/             pure JS: sim (RK4, sampled controller, noise), plants, metrics, scenarios, pid,
                     linear (roots, Bode, margins, step responses, pole placement),
+                    mpc (QP solver, MPC of a cart, closed-loop runs),
                     track, vehicle (bicycle model, tyres), drive (steering, speed control, laps)
 ui/                 app.js (router, URL state), lab.js (name and repository), components, styles,
                     drive-ui.js (number inputs, Run and replay, run history, track view),
-                    splane.js (s-plane view with draggable poles)
+                    splane.js (s-plane view with draggable poles), mpc-ui.js (track and plan plots)
 ui/tabs/<id>.js     one module per tab
 tests/              node:test unit tests for engine/
 tests/browser/      Playwright tests for every tab

@@ -147,18 +147,20 @@
       "num": 13,
       "unit": "D",
       "title": "Basic MPC, closed loop",
-      "status": "planned",
-      "phase": 4,
-      "summary": "Plan ahead, apply the first move, measure, plan again; with input and position limits."
+      "status": "ready",
+      "summary": "Model predictive control moves a cart 1 m: at every step it plans the next N forces, applies only the first, measures, and plans again. Compare that with planning once and playing the plan back, and see what a wrong model does to each.",
+      "challenge": "The cart is really 3 kg, but the controller's model says 2 kg. With the force limit at 6 N, tune the controller so the cart settles within 1 cm of 1 m (and below 5 cm/s) by 2.5 s, overshooting by at most 1 cm.",
+      "theory": "<h3>Plan, apply, measure, repeat</h3><p>Model predictive control (MPC) uses a model of the plant to predict where the next N forces would take it, and picks the forces that minimize a cost over that horizon:</p><p class='eq'>J = Σ<sub>k=1..N</sub> (p<sub>k</sub> − r)² + q<sub>v</sub> v<sub>k</sub>² + R u<sub>k−1</sub>²</p><p>subject to limits such as |u| ≤ F<sub>max</sub> and p ≤ p<sub>max</sub>. Only the first force of the plan is applied. One sample later the controller measures the state and solves the problem again from there: the <em>receding horizon</em>. That repeated measurement is the feedback. A plan played back without it (open loop) is only as good as the model.</p><h3>The model</h3><p>The cart obeys m v′ = F − b v. With the force held over each 0.1 s sample, this is exactly x<sub>k+1</sub> = A x<sub>k</sub> + B u<sub>k</sub>, so every predicted position is a linear function of the planned forces. The cost is then quadratic and the limits linear: a <em>quadratic program</em>, solved here at every step by an interior-point method, in a few milliseconds.</p><h3>Tuning</h3><p>R prices force against position error: small R, aggressive moves that ride the force limit. The speed weight q<sub>v</sub> adds damping: plans that arrive slowly. With no limits active and a long horizon, the first move of each plan is the same as the linear-quadratic regulator (LQR) for these weights. The limits are what make MPC different: the plans respect them, instead of a clamp cutting the controller's output after the fact.</p>"
     },
     {
       "id": "mpc-challenge",
       "num": 14,
       "unit": "D",
       "title": "MPC challenge",
-      "status": "planned",
-      "phase": 4,
-      "summary": "Park a cart at a wall without crossing it, under force limits."
+      "status": "ready",
+      "summary": "Park a cart against a wall. It arrives at 2 m/s with at most 6 N of force to stop it, and it must not touch the wall: the controller has to see the wall early enough to brake.",
+      "challenge": "Choose the horizon, the effort weight and the safety margin so the cart is parked within 2 cm of the wall (and below 5 cm/s) from 1.5 s on, without ever reaching past the wall.",
+      "theory": "<h3>Seeing far enough</h3><p>A constraint only shapes a plan if the plan reaches it. Stopping from 2 m/s at the full 6 N (with rolling resistance helping) takes about 0.58 s and 55 cm. If the horizon is shorter than that, the wall enters the plans only when it is already too late to stop, and the cart hits it whatever the weights. A horizon of at least the stopping time lets the plans start braking in time.</p><h3>Soft limits</h3><p>When no plan can keep the cart off the wall, a hard limit leaves the optimization with no solution. Here the limit is soft: the plans may cross it, at a very high price, so the controller still does the best it can (brake as hard as possible) instead of failing.</p><h3>Why a margin</h3><p>The plans check the wall only at the sample instants, every 0.1 s, and a real model is never exact. Aiming for the wall itself leaves no room for either. Aiming a little short of it, a safety margin or <em>constraint tightening</em>, keeps the real cart off the wall at the cost of parking slightly further away. Here the model is exact, so a few millimetres are enough; tab 13 shows what a wrong model does.</p>"
     },
     {
       "id": "cornering",

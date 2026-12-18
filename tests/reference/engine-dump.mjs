@@ -8,6 +8,7 @@ import * as P from '../../engine/plants.js';
 import { flatRoadForce } from '../../engine/plants.js';
 import * as L from '../../engine/linear.js';
 import { butterworth4 } from '../../engine/scenarios.js';
+import { cartMPC } from '../../engine/mpc.js';
 
 const cases = [];
 const add = (kind, params, plant, input, tEnd, dt) => {
@@ -80,6 +81,21 @@ for (const p of [{ R: 5, L: 0.1, C: 1e-4 }, { R: 60, L: 0.1, C: 1e-4 }, { R: 200
     const { A, B } = P.cartPoleLinear(P.CARTPOLE);
     const poles = butterworth4(w);
     cases.push({ kind: 'placement', params: { w }, A, B, poles, K: L.ackermann(A, B, poles), eig: L.eig(A) });
+  }
+}
+{
+  // Unit D: single MPC plans (quadratic programs) with active force and wall limits, and the long-horizon
+  // first move, which should be the LQR feedback
+  for (const [opts, x0, target] of [[{ N: 15, R: 1e-3, Fmax: 4 }, [0, 0], 1], [{ N: 20, R: 1e-3, Fmax: 6, wall: 1.02 }, [0, 0], 1],
+    [{ N: 10, R: 0.01, qv: 0.3, Fmax: 6, wall: 1.98 }, [0.6, 2], 1.98], [{ N: 12, R: 1e-3, Fmax: 4, wall: 0.3 }, [0, 3], 0.3]]) {
+    const ctl = cartMPC(opts);
+    const p = ctl.plan(x0, target);
+    const G = ctl.G.map(row => { const r = new Array(ctl.P.length).fill(0); for (const [j, v] of row) r[j] = v; return r; });
+    cases.push({ kind: 'qp', params: { ...opts, x0, target }, P: ctl.P, q: p.q, G, h: p.h, z: p.z });
+  }
+  for (const [R, qv] of [[0.01, 0], [0.1, 0.5]]) {
+    const ctl = cartMPC({ N: 300, R, qv, Fmax: 1e6 });
+    cases.push({ kind: 'lqr', params: { R, qv }, A: ctl.A, B: ctl.B, u: [[-1, 0], [0.4, -0.8]].map(x => [x, ctl.plan([x[0] + 1, x[1]], 1).U[0]]) });
   }
 }
 process.stdout.write(JSON.stringify(cases));

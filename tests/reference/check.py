@@ -18,6 +18,11 @@ numpy.roots, Bode magnitude and phase against scipy.signal.freqs, gain and phase
 crossings found here with brentq, closed-loop step responses against scipy.signal.step, and
 Ackermann pole placement on the linearized cart-pole against scipy.signal.place_poles. Closed-loop
 poles are those of the loop without its delay, as on tab 10.
+
+Unit D's MPC plans are quadratic programs: each must be feasible, cost no more than SciPy's SLSQP
+finds, and pass an optimality certificate (multipliers on the active limits from SciPy's nnls).
+With a long horizon and no active limits, the first planned force must be the LQR feedback from
+scipy.linalg.solve_discrete_are.
 """
 import json
 import math
@@ -27,7 +32,7 @@ import sys
 
 import numpy as np
 from scipy import integrate, linalg, signal
-from scipy.optimize import brentq
+from scipy.optimize import brentq, minimize, nnls
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 cases = json.loads(subprocess.run(["node", os.path.join(HERE, "engine-dump.mjs")], check=True,
@@ -193,6 +198,35 @@ for c in cases:
             _, y = signal.step((num, np.polyadd(den, num)), T=t)
             check(name + ": closed-loop step response", np.max(np.abs(np.array(c["y"]) - y)) / np.ptp(y))
         continue
+    if c["kind"] == "qp":
+        # an MPC plan: the same quadratic program solved again by SciPy's SLSQP, from a different start
+        P, q, G, h, z = (np.array(c[k], dtype=float) for k in ("P", "q", "G", "h", "z"))
+        sol = minimize(lambda v: 0.5 * v @ P @ v + q @ v, np.zeros(len(q)), jac=lambda v: P @ v + q, method="SLSQP",
+                       constraints=[{"type": "ineq", "fun": lambda v: h - G @ v, "jac": lambda v: -G}],
+                       options={"ftol": 1e-15, "maxiter": 2000})
+        cost = lambda v: 0.5 * v @ P @ v + q @ v
+        name = f"MPC plan {json.dumps(c['params'])}"
+        check(name + ": feasible", max(0, np.max(G @ z - h)), 1e-7)
+        check(name + ": cost no worse than SciPy's", max(0, cost(z) - cost(sol.x)) / (1 + abs(cost(sol.x))), 1e-8)
+        # optimality certificate: on the constraints active at z, multipliers lambda >= 0 found by SciPy's
+        # non-negative least squares must make the gradient vanish (P z + q + G_A' lambda = 0). The problem is
+        # strictly convex, so this proves z is the unique minimum.
+        grad = P @ z + q
+        active = (h - G @ z) <= 1e-6 * (1 + np.abs(h))
+        if active.any():
+            lam, resid = nnls(G[active].T, -grad)
+        else:
+            resid = np.linalg.norm(grad)
+        check(name + f": optimal ({int(active.sum())} limit{'' if active.sum() == 1 else 's'} active)", resid / (1 + np.linalg.norm(q)), 1e-7)
+        continue
+    if c["kind"] == "lqr":
+        A, B = np.array(c["A"]), np.array(c["B"]).reshape(-1, 1)
+        Q, R = np.diag([1.0, c["params"]["qv"]]), np.array([[c["params"]["R"]]])
+        S = linalg.solve_discrete_are(A, B, Q, R)
+        K = np.linalg.solve(R + B.T @ S @ B, B.T @ S @ A)
+        err = max(abs(u - (-(K @ np.array(x))[0])) / (1 + abs(u)) for x, u in c["u"])
+        check(f"MPC with a long horizon and no active limits is LQR {json.dumps(c['params'])}", err, 1e-6)
+        continue
     if c["kind"] == "placement":
         A, B, K = np.array(c["A"]), np.array(c["B"]).reshape(-1, 1), np.array(c["K"])
         want = cplx(c["poles"])
@@ -262,4 +296,4 @@ for c in cases:
 if failures:
     print(f"\nFAILED: {len(failures)} check(s) differ from SciPy")
     sys.exit(1)
-print(f"\nall {len(cases)} cases match SciPy (plant simulations, and Unit C's poles, Bode plots, margins, step responses and pole placement)")
+print(f"\nall {len(cases)} cases match SciPy (plant simulations, and Unit C's poles, Bode plots, margins, step responses and pole placement, and Unit D's MPC plans)")

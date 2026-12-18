@@ -206,6 +206,37 @@ test('12 state space: the portrait names the behaviour; state feedback must be n
   await passed(page);
 });
 
+test('13 MPC: plan once misses with a wrong model, replanning with damping passes', async ({ page }) => {
+  await open(page, 'mpc');
+  await expect(msg(page)).toContainText('3 kg');
+  await setNum(page, 'mp-m', 3);
+  await expect(msg(page)).toContainText('overshoot');
+  await click(page, 'mp-mode-once');
+  await expect(msg(page)).toContainText('Switch to replanning');
+  await click(page, 'mp-mode-replan');
+  await setNum(page, 'mp-qv', 0.3);
+  await setNum(page, 'mp-r', 0.003);
+  await passed(page);
+  // the time slider shows the plan made at that moment
+  await setNum(page, 'mp-t', 1.2);
+  await expect(page.locator('#tabBody')).toContainText('plan made at 1.2 s');
+  await page.click(key('mp-limit-on'));
+  await expect(page.locator('#tabBody')).toContainText('Past the limit');
+});
+
+test('14 MPC challenge: a short horizon hits the wall; no margin touches it; a long horizon with a margin parks', async ({ page }) => {
+  await open(page, 'mpc-challenge');
+  await expect(page.locator('#tabBody')).toContainText('It hit the wall');
+  await expect(page.locator('#tabBody')).toContainText('shorter than the time it takes to stop');
+  await setNum(page, 'mc-n', 10);
+  await setNum(page, 'mc-r', 0.001);
+  await expect(msg(page)).toContainText('Leave a margin');
+  await setNum(page, 'mc-margin', 3);
+  await expect(msg(page)).toContainText('margin is too big');
+  await setNum(page, 'mc-margin', 0.5);
+  await passed(page);
+});
+
 const fillNum = async (page, k, v) => { await page.fill(key(k), String(v)); await page.press(key(k), 'Enter'); };
 const run = async (page, prefix) => {
   await click(page, `${prefix}-run`);

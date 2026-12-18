@@ -1,6 +1,6 @@
 # Instructor notes
 
-These notes cover the ready tabs: Unit A (tabs 1–4: open and closed loop, first- and second-order systems, on-off control), Unit B (tabs 5–8: PID), Unit C (tabs 9–12: poles, root locus, Bode, state space) and Unit E (tabs 15–17: vehicles on a track). They are written for the instructor and TAs. Tabs 13–14 (MPC) will be added in a later build phase.
+These notes cover the ready tabs: Unit A (tabs 1–4: open and closed loop, first- and second-order systems, on-off control), Unit B (tabs 5–8: PID), Unit C (tabs 9–12: poles, root locus, Bode, state space), Unit D (tabs 13–14: model predictive control) and Unit E (tabs 15–17: vehicles on a track). They are written for the instructor and TAs.
 
 The answer notes below are visible to anyone who opens the repository. If that matters for graded work, use the variations listed under each tab instead of the default challenges.
 
@@ -133,6 +133,26 @@ The answer notes below are visible to anyone who opens the repository. If that m
 **Challenge note:** radii from about 3.2 to 4.1 rad/s pass. Below that the cart is still more than 1 cm out at 4 s; from about 4.2 the force reaches its 20 N limit, and from about 5.4 the pole falls over. The default radius of 2 is too slow.
 
 **Variations:** start the pole at 15° and find the new window; place the four poles on a line instead of a circle by editing `butterworth4` in `engine/scenarios.js`, and compare the peak force.
+
+## 13. Basic MPC, closed loop
+
+**Goals:** the receding horizon (plan N steps, apply one, measure, replan); the cost weights as the tuning knobs; limits handled inside the plan instead of by clamping; why the repeated measurement is the feedback; what the end of the horizon does.
+
+**In class:** start with the defaults (horizon 2 s, R = 0.01, no speed weight): the cart rides the 6 N limit, overshoots 4 cm and settles at about 3 s. Move the time slider and show each dashed plan: only its first force is used. Switch to "Plan once": the same model, no measurement, and the cart coasts on to about 1.43 m, because the plan ends at 2 s with the cart still moving and nothing in the cost cared about what came after. Back to replanning, turn on a position limit at 1.00 m: no overshoot, and it settles sooner (about 1.8 s), with no retuning. Then set the actual mass to 3 kg: replanning still gets there (11 cm of overshoot); played back once, it stops 28 cm past the target. With the 1.00 m limit on and 3 kg, the cart crosses the limit by about 6 mm: the plans keep to it, the real cart does not quite (tab 14 picks this up).
+
+**Challenge note:** actual mass 3 kg, force limit 6 N, replanning. It needs some speed weight and a small R. Passing examples: speed weight 0.3 with R = 0.002 to 0.003 and N from 10 up; speed weight 0.2 with R = 0.001 and N from 6; speed weight 0.15 with R = 0.0003. Too little speed weight overshoots; too much (0.4 and up with these R) is too slow. The position limit is allowed but not needed.
+
+**Variations:** with the model right (2 kg), how short can the horizon be before the response degrades? (Try N = 3: 32 cm of overshoot.) Find weights that keep the peak force under 3 N without a force limit. Compare a long-horizon, unconstrained run with LQR for the same weights (they are the same controller).
+
+## 14. MPC challenge
+
+**Goals:** a constraint only matters once it is inside the horizon; the horizon must cover the time to stop; soft constraints; constraint tightening (a safety margin) because constraints are only checked at the samples.
+
+**In class:** the default (N = 4, a 0.4 s horizon) accelerates towards the wall for half a second and only brakes when the wall enters its plans, by then too late: it hits the wall by 23 mm. Use the time slider to show the plans before 0.4 s never reaching the wall. The readout gives the full-force stop from 2 m/s: 0.575 s over 55 cm, so the horizon must be about 6 steps or more. With a long horizon and no margin it still touches, by a fraction of a millimetre: the plan aims to touch the wall exactly and checks only every 0.1 s. A few millimetres of margin fix it.
+
+**Challenge note:** passing settings need all three: a margin from about 2 mm up to just under 2 cm (2 cm and more parks outside the 2 cm zone); N of at least 5 with R = 0.01, 6 with R = 0.003, 7 with R = 0.001, or 8 with R = 0.0001; and R of about 0.01 or less (0.03 parks too late). For example N = 10, R = 0.001, margin 0.5 cm comes within 4 mm of the wall and is parked 5 mm from it from 1.2 s.
+
+**Variations:** what is the shortest horizon that works for each R, and why does a more aggressive controller (small R) need a longer one? Raise the arrival speed in the code (`PARK.v0` in `engine/mpc.js`) and predict the shortest horizon from the stopping time.
 
 ## 15. Cornering physics
 
