@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-2.0-only -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Control Systems Lab</title>
+  <meta name="claude:search" content="An interactive browser lab for introductory feedback control. Students change gains, time constants and damping on simulated physical systems (a car on a hill, RC circuits, DC motors, RLC circuits, mass-spring-dampers, a heated room) and watch open- and closed-loop responses, first- and second-order step responses and on-off control with hysteresis. Each tab has live plots, an auto-checked challenge and theory notes. Similar to a control systems simulator.">
+  <meta name="description" content="Browser-only control systems lab: feedback, first- and second-order systems, on-off control, PID, stability and model predictive control on simulated plants.">
+  <link rel="icon" href="data:,">
+  <script>
+    // Apply a saved light/dark choice before the page draws, so it does not flash.
+    try { var t = localStorage.getItem('control-systems-lab:theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="ui/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="menu-btn" id="menuBtn" aria-label="Show tab list" aria-expanded="false">☰</button>
+    <div class="brand">
+      <span class="brand-title">Control Systems Lab</span>
+      <span class="brand-sub">Feedback, dynamics and control</span>
+    </div>
+    <div class="top-actions">
+      <button id="themeToggle" class="btn theme-btn" type="button"></button>
+      <button id="copyLink" class="btn" title="Copy a link that reopens this exact setup">Copy link</button>
+      <button id="exportCsv" class="btn" hidden>Export CSV</button>
+      <button id="exportJson" class="btn" title="Download this tab's state as JSON">Export JSON</button>
+      <button id="resetTab" class="btn ghost" title="Reset this tab">Reset</button>
+      <a id="aboutBtn" class="btn" href="#/about" title="What each tab shows, how it is simulated, and how it is checked">About</a>
+      <div class="report-wrap">
+        <button id="reportBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="reportMenu" title="Report a problem or suggest an idea on GitHub">Report</button>
+        <div id="reportMenu" class="report-menu" role="menu" aria-label="Report" hidden></div>
+      </div>
+      <a id="sourceBtn" class="btn" href="https://github.com/interactive-hardware-interfacing/control-systems-lab" target="_blank" rel="noopener" title="Source code on GitHub">Source</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar" aria-label="Lab tabs"></nav>
+    <main id="main" tabindex="-1">
+      <div class="tab-head">
+        <div class="tab-kicker" id="tabKicker"></div>
+        <h1 id="tabTitle"></h1>
+        <p class="tab-summary" id="tabSummary"></p>
+      </div>
+      <section id="tabBody" class="tab-body" aria-live="polite"></section>
+      <section class="challenge" id="challenge" aria-labelledby="challengeTitle">
+        <div class="challenge-head">
+          <h2 id="challengeTitle">Challenge</h2>
+          <span class="badge" id="challengeBadge">Not yet</span>
+        </div>
+        <p id="challengeText"></p>
+        <p class="challenge-msg" id="challengeMsg"></p>
+      </section>
+      <details class="theory" id="theory">
+        <summary>Theory and notes</summary>
+        <div id="theoryBody"></div>
+      </details>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <noscript><p class="noscript">This lab needs JavaScript. If you opened index.html straight from disk, serve the folder instead (see README).</p></noscript>
+  <script type="module" src="ui/app.js"></script>
+</body>
+</html>

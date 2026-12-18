@@ -1,0 +1,43 @@
+name: Typo or unclear wording
+description: A spelling mistake, a confusing label, or a sentence in the theory notes, a challenge or the About page that could be clearer.
+title: "[Text] "
+labels: [documentation]
+body:
+  - type: input
+    id: tab
+    attributes:
+      label: Tab
+      description: Filled in when you use the lab's Report button.
+      placeholder: 4. Boolean algebra and K-maps
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where is the text?
+      options:
+        - A button, label or readout in the tab
+        - The challenge
+        - The theory notes
+        - The About page
+        - README or instructor notes
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: What it says now
+      description: Copy the text if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: suggested
+    attributes:
+      label: What it should say
+      description: Or what is confusing about it.
+    validations:
+      required: true
+  - type: input
+    id: page_link
+    attributes:
+      label: Page link (optional)
+      description: Filled in when you use the Report button. Otherwise press Copy link in the lab and paste it here.

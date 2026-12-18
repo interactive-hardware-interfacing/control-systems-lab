@@ -1,0 +1,57 @@
+name: Something is broken
+description: A button or switch does nothing, a diagram or plot is blank or garbled, or the page shows an error.
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The page link below reopens the exact setup you were looking at, which is the quickest way to find the problem.
+        If nothing is broken but an answer looks wrong, use **A result looks wrong** instead.
+  - type: input
+    id: tab
+    attributes:
+      label: Tab
+      description: Filled in when you use the lab's Report button.
+      placeholder: 8. Latches and flip-flops
+    validations:
+      required: true
+  - type: input
+    id: page_link
+    attributes:
+      label: Page link
+      description: Filled in when you use the Report button. Otherwise press Copy link in the lab and paste it here.
+    validations:
+      required: true
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened
+      description: What did you do, and what did you see?
+      placeholder: I pressed Clock pulse and the timeline stopped updating.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Chrome on a Windows laptop / Safari on an iPad
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Console errors (optional)
+      description: If you can, open the browser's developer tools (F12), choose Console, and paste any red lines.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots (optional)
+      description: Drag images here.

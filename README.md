@@ -1,2 +1,131 @@
-# control-systems-lab
-[PUBLIC] an education sample for control system concepts in the browser
+# Control Systems Lab
+
+Browser-only labs for an introduction to feedback control. Students change gains, time constants and damping on simulated physical systems (a car on a hill, RC circuits, DC motors, a mass on a spring, a heated room) on their own laptop or Chromebook. No hardware, accounts or installs are needed.
+
+It follows the same pattern as the other labs in this organization (digital-logic-lab, intro-emf-lab, led-iv-lab): one topic per tab, plain HTML and JavaScript, hosted on GitHub Pages.
+
+## Tabs
+
+| # | Unit | Tab | Status |
+|---|------|-----|--------|
+| 1 | A. Feedback ideas | Open vs closed loop: cruise control on a hill, with load, speedometer noise and an engine force limit | Ready |
+| 2 | A | First-order systems: RC circuit, DC motor speed, and a mystery box to measure | Ready |
+| 3 | A | Second-order systems: mass-spring-damper and series RLC, with poles and step-response measurements | Ready |
+| 4 | A | On-off control with hysteresis: a thermostat, a radiator that stores heat, and sensor noise | Ready |
+| 5 | B. PID | Proportional control | Phase 3 |
+| 6 | B | PI and PID | Phase 3 |
+| 7 | B | Discrete-time PID | Phase 3 |
+| 8 | B | Plant gallery | Phase 3 |
+| 9 | C. Analysis | Poles and step response | Phase 3 |
+| 10 | C | Root locus | Phase 3 |
+| 11 | C | Bode and margins | Phase 3 |
+| 12 | C | State space | Phase 3 |
+| 13 | D. Optimal and predictive | Basic MPC, closed loop | Phase 4 |
+| 14 | D | MPC challenge | Phase 4 |
+
+Every ready tab has the same four parts: controls, live plots, a Challenge box with an automatic check, and a Theory drawer. Planned tabs appear in the sidebar marked "soon".
+
+The **About** button opens a page describing each tab, how it is simulated, how the numbers are checked, and what is deliberately simplified. Its text lives in `ui/about.js`, next to the per-tab notes on how each simulation works; update them together when a tab changes. **Source** links to this repository. **Report** opens a menu of issue forms (typo or wording, something broken, a result that looks wrong, a challenge that won't pass, an idea); each opens on GitHub with the tab and the page's link filled in. The forms are in `.github/ISSUE_TEMPLATE/` and use GitHub's default labels (`documentation`, `bug`, `question`, `enhancement`). If you rename a form file, update `REPORTS` in `ui/app.js`.
+
+## Run it locally
+
+The page loads ES modules and `topics.json`, so it must be served over HTTP. Opening `index.html` straight from disk will not work.
+
+```sh
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+## Deployment
+
+The site is deployed to GitHub Pages by the `deploy` job in `.github/workflows/test.yml`, at
+https://interactive-hardware-interfacing.github.io/control-systems-lab/
+
+- It runs on every push to `main`, after the engine, reference and browser tests pass. A failing test blocks the deploy, and the live site keeps the last good version.
+- `scripts/build-site.mjs` builds the upload: only `index.html`, `topics.json`, `LICENSE`, `ui/` and `engine/`. It then runs `scripts/stamp-version.mjs`, which adds `?v=<commit>` to every module import, the stylesheet and the `topics.json` fetch in that copy, so a browser never mixes files from two deploys. The source itself is unchanged and needs no build step. Tests, package files and `docs/` (the instructor notes, which include challenge answers) are not put on the site. They are still public in the repository.
+- After deploying, `scripts/smoke-live.mjs` checks the live site: it waits until Pages serves this commit's `index.html`, then fetches every module the page can load at its stamped URL, and confirms that `docs/` and the tests are not published. If any of that fails, the run is marked failed even though the deploy went through.
+- Repository setting needed once: Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+- To redeploy without a code change, run the workflow from the Actions tab (Run workflow).
+
+## Sharing a setup
+
+Every change is saved in the URL hash (`#/second-order?s=…`). **Copy link** in the top bar copies a link that reopens the exact setup. Use it to post homework starting points, or to ask students to send you their state.
+
+**Export JSON** downloads the tab's state and whether the challenge was passed. **Export CSV** downloads the plotted data for lab reports.
+
+Passed challenges are ticked in the sidebar. The ticks are kept in the browser's local storage, so they belong to that student and that browser only. A challenge counts only when it goes from not passed to passed on the page: a link that opens with the answer already in it shows "Solved in link" and earns no tick until the tab is reset and solved. Everything runs in the browser, so ticks and exported JSON can still be edited by a determined student; treat them as a self-check, not proof.
+
+## How it simulates
+
+Each plant is a set of differential equations in SI units (`engine/plants.js`), integrated with fixed-step fourth-order Runge-Kutta (`engine/sim.js`). The controller runs only at its own sample times and holds its output in between (a zero-order hold), as a microcontroller would. Sensor noise is Gaussian and seeded, so the same settings always give the same run. Experiments shared by a tab and its tests (cruise control, thermostat) live in `engine/scenarios.js`.
+
+## Tests
+
+There are three suites, and GitHub Actions runs them all on every push and pull request (`.github/workflows/test.yml`).
+
+**Engine tests.** The simulation lives in `engine/` with no DOM access, so it runs in Node 18 or later with no dependencies:
+
+```sh
+npm test                 # node --test tests/*.test.js
+```
+
+They compare the engine with closed-form answers, not with itself:
+
+- RK4 against e<sup>−t</sup> to 10<sup>−12</sup>, and its fourth-order convergence.
+- The controller runs only every Ts and holds its output in between; saturation clamps; noise is seeded, zero-mean, with the requested spread.
+- RC and DC motor steps against 1 − e<sup>−t/τ</sup>, with the 63.2% point at t = τ within 0.5%, and the motor's τ and gain formulas.
+- Second-order overshoot and peak time against their formulas for ζ from 0.1 to 0.9; under-, critically and over-damped RLC responses against the exact solution; rise and settling times of a first-order step against ln 9·τ and ln 50·τ.
+- The cruise car's steady speed on a long hill against its force balance; throttle jitter proportional to the gain; with the force limit on, no gain holds speed on a hill the engine cannot climb.
+- The thermostat's on and off times against the first-order formula; hysteresis stopping noise-driven chatter.
+
+**Browser tests.** Playwright opens every tab, fails on any console error, solves each challenge by clicking as a student would (including a wrong answer first), drags a slider, exports a CSV, feeds every tab broken shared links, and checks the layout at phone width:
+
+```sh
+npm ci
+npx playwright install chromium   # once
+npm run test:browser
+# or, with a Chrome you already have:
+CHROME_PATH=/path/to/chrome npm run test:browser
+```
+
+CI runs the browser tests twice: on the source, and on the copy that is deployed (built and stamped by `scripts/build-site.mjs`). To do the second locally:
+
+```sh
+node scripts/build-site.mjs _site test && SITE_DIR=_site npm run test:browser
+```
+
+If a browser test fails in CI, the HTML report is attached to the run as an artifact.
+
+**Reference checks.** `tests/reference/check.py` writes every linear plant (RC, DC motor, mass-spring-damper, series RLC, heated room) as state-space matrices from its physical parameters and solves it exactly with SciPy's matrix exponential; the nonlinear car is solved with SciPy's `solve_ivp` at tight tolerances. Each engine trajectory must match to 10<sup>−6</sup> of its range (they agree to about 10<sup>−10</sup>). It needs Python 3, NumPy and SciPy:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r tests/reference/requirements.txt
+.venv/bin/python tests/reference/check.py
+```
+
+## Layout
+
+```
+index.html          tab shell
+topics.json         tab list, summaries, challenge text, theory notes
+engine/             pure JS: sim (RK4, sampled controller, noise), plants, metrics, scenarios
+ui/                 app.js (router, URL state), lab.js (name and repository), components, styles
+ui/tabs/<id>.js     one module per tab
+tests/              node:test unit tests for engine/
+tests/browser/      Playwright tests for every tab
+tests/reference/    Python checks against SciPy
+scripts/            build, cache-busting stamp and live-site check used by CI
+docs/instructor.md  learning goals, demos and assignments per tab
+```
+
+## Adding a tab
+
+1. Add or update its entry in `topics.json` and set `"status": "ready"`.
+2. Create `ui/tabs/<id>.js` that exports `defaults()`, `render(root, state, api)`, `check(state)` and, optionally, `csv(state)`.
+3. Call `api.set(patch)` to change state. The shell redraws the tab in place (so a slider keeps its drag), updates the URL and re-runs the check. An element that attaches its own event listeners with `addEventListener`, or keeps a reference to itself, needs the attribute `data-fresh` so it is replaced on each redraw instead.
+4. Put any new simulation logic in `engine/` and add tests for it, against a closed form or the SciPy reference.
+5. Add the tab's "How it is simulated" text to `HOW` in `ui/about.js`.
+
+## License
+
+GPL-2.0-only. See [LICENSE](LICENSE).

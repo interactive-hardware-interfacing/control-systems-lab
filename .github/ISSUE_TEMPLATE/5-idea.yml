@@ -1,0 +1,29 @@
+name: Idea for the lab
+description: A new control, readout, example, challenge or tab, or a change to how something is shown.
+title: "[Idea] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Start from what a student should see or learn, then the feature.
+  - type: input
+    id: tab
+    attributes:
+      label: Where it would go
+      description: A tab, or "a new tab", or "the whole page".
+      placeholder: 15. ADC and DAC
+  - type: textarea
+    id: learn
+    attributes:
+      label: What a student should see or learn
+      placeholder: That a flash ADC trades comparators for speed, compared with the SAR.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would add or change
+      description: Controls, readouts, a challenge. A sketch or a link to a figure helps.
+    validations:
+      required: true

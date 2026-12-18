@@ -1,0 +1,46 @@
+name: A challenge won't pass (or passes when it shouldn't)
+description: You think your answer is right but the check says no, or the check accepts an answer that is wrong.
+title: "[Challenge] "
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The page link below carries your answer (your gains and settings), so we can run the check on exactly what you did.
+  - type: input
+    id: tab
+    attributes:
+      label: Tab
+      description: Filled in when you use the lab's Report button.
+      placeholder: 10. Finite state machines
+    validations:
+      required: true
+  - type: input
+    id: page_link
+    attributes:
+      label: Page link
+      description: Filled in when you use the Report button. It includes your answer.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong?
+      options:
+        - My answer is right but the check says it is not
+        - The check accepted an answer that is wrong
+        - The check's message is confusing
+    validations:
+      required: true
+  - type: input
+    id: check_message
+    attributes:
+      label: What the check says
+      description: The text under the challenge.
+  - type: textarea
+    id: why
+    attributes:
+      label: Why you think your answer is right (or the accepted one is wrong)
+      description: A truth table, a sequence of inputs, or a hand calculation helps.
+    validations:
+      required: true

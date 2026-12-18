@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Every ready tab: it loads with no console errors, and its challenge can be passed by clicking,
+// the way a student would. Run with: npx playwright test
+import { test, expect } from '@playwright/test';
+
+const key = k => `[data-key="${k}"]`;
+const state = obj => `?s=${encodeURIComponent(JSON.stringify(obj))}`;
+
+let errors;
+test.beforeEach(async ({ page }) => {
+  errors = [];
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', e => errors.push(String(e)));
+});
+test.afterEach(() => { expect(errors, errors.join('\n')).toEqual([]); });
+
+// Switching tabs only changes the hash, so wait until the sidebar marks this tab as the current one
+// (the shell does that after the tab has rendered), not just for any title to be present.
+async function open(page, tab, s = '') {
+  await page.goto(`index.html#/${tab}${s}`);
+  await expect(page.locator(`.sidebar a[data-tab="${tab}"]`)).toHaveAttribute('aria-current', 'page');
+}
+const click = async (page, ...keys) => { for (const k of keys) await page.locator(key(k)).click(); };
+const passed = page => expect(page.locator('#challengeBadge')).toHaveText('Passed');
+
+test('every tab loads; planned tabs say when they are coming', async ({ page }) => {
+  await page.goto('index.html');
+  const ids = await page.$$eval('.sidebar a[data-tab]', as => as.map(a => a.dataset.tab));
+  expect(ids.length).toBe(14);
+  for (const id of ids) {
+    await open(page, id);
+    await expect(page.locator('#tabBody')).not.toBeEmpty();
+    const planned = await page.locator(`.sidebar a[data-tab="${id}"]`).evaluate(a => a.classList.contains('planned'));
+    if (planned) {
+      await expect(page.locator('.planned-note')).toContainText(/build phase [34]/);
+      continue;
+    }
+    const stray = await page.evaluate(() => document.getElementById('tabBody').innerText.split('\n').filter(l => /^(null|undefined|NaN)$/.test(l.trim())));
+    expect(stray, id).toEqual([]);
+    await expect(page.locator('#challengeBadge'), `${id} must not start out passed`).toHaveText('Not yet');
+  }
+});
+
+const setNum = async (page, k, v) => { await page.fill(key(`${k}-n`), String(v)); await page.press(key(`${k}-n`), 'Enter'); };
+const msg = page => page.locator('#challengeMsg');
+
+test('1 open vs closed loop: too little gain, too much gain, then just right', async ({ page }) => {
+  await open(page, 'open-closed');
+  await setNum(page, 'oc-grade', 6);
+  await click(page, 'oc-loaded', 'oc-noise');
+  await setNum(page, 'oc-kp', 300);
+  await expect(msg(page)).toContainText('Raise the gain');
+  await setNum(page, 'oc-kp', 700);
+  await expect(msg(page)).toContainText('lower it');
+  await setNum(page, 'oc-kp', 440);
+  await passed(page);
+});
+
+test('1 open vs closed loop: Play runs the time cursor forward', async ({ page }) => {
+  await open(page, 'open-closed', state({ kp: 100, grade: 4, loaded: false, limit: false, noise: false, t: 0 }));
+  await click(page, 'oc-play');
+  await expect.poll(async () => Number(await page.locator(key('oc-t-n')).inputValue()), { timeout: 5000 }).toBeGreaterThan(3);
+});
+
+test('2 first order: measure the mystery box', async ({ page }) => {
+  await open(page, 'first-order');
+  await click(page, 'fo-plant-mystery');
+  // read the scrambled pick from the link, as the tab does
+  const st = JSON.parse(decodeURIComponent((await page.evaluate(() => location.hash)).split('?s=')[1]));
+  const n = [...Array(64).keys()].find(i => (i * 37 + 11) % 251 === st.mk);
+  const tau = [0.15, 0.25, 0.4, 0.6, 0.8, 1.2, 1.6, 2.0][n >> 3], K = [0.4, 0.6, 0.8, 1.2, 1.5, 2.0, 2.5, 3.0][n & 7];
+  await page.fill(key('fo-gK'), String(K * 5)); // the final value, not the gain
+  await page.fill(key('fo-gT'), String(tau * 1.02));
+  await expect(msg(page)).toContainText('divide by the 5 V step');
+  await page.fill(key('fo-gK'), String(K * 0.97));
+  await passed(page);
+});
+
+test('2 first order: the time cursor reads 63.2% of the final value at t = tau', async ({ page }) => {
+  await open(page, 'first-order'); // RC: 10 kOhm x 100 uF = 1 s, 5 V step
+  await setNum(page, 'fo-t', 1);
+  await expect(page.locator('#tabBody')).toContainText('capacitor voltage = 3.161 V');
+});
+
+test('3 second order: underdamped and overdamped fail, about 0.8 passes', async ({ page }) => {
+  await open(page, 'second-order');
+  await setNum(page, 'so-c', 3);
+  await expect(msg(page)).toContainText('add damping');
+  await setNum(page, 'so-c', 14);
+  await expect(msg(page)).toContainText('overdamped');
+  await setNum(page, 'so-c', 8.5);
+  await passed(page);
+});
+
+test('4 on-off: no band chatters, a wide band swings too far, a middle band passes', async ({ page }) => {
+  await open(page, 'on-off');
+  await click(page, 'oo-noise');
+  await setNum(page, 'oo-band', 0);
+  await expect(msg(page)).toContainText('Widen the band');
+  await setNum(page, 'oo-band', 2);
+  await expect(msg(page)).toContainText('Narrow the band');
+  await setNum(page, 'oo-band', 0.7);
+  await passed(page);
+});
+
+test('a slider can be dragged: the plot follows while the drag goes on', async ({ page }) => {
+  await open(page, 'second-order');
+  const slider = page.locator(key('so-c'));
+  const box = await slider.boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 4, y);
+  await page.mouse.down();
+  const seen = new Set();
+  for (let i = 1; i <= 6; i++) {
+    await page.mouse.move(box.x + 4 + (i * (box.width - 8)) / 6, y, { steps: 3 });
+    seen.add(await page.locator(key('so-c-n')).inputValue());
+  }
+  await page.mouse.up();
+  expect(seen.size, [...seen].join(' ')).toBeGreaterThanOrEqual(5);
+  await expect(page.locator(key('so-c-n'))).toHaveValue('40');
+});
+
+test('Export CSV downloads the plotted data', async ({ page }) => {
+  await open(page, 'first-order');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#exportCsv').click()]);
+  const text = await (await dl.createReadStream()).toArray().then(chunks => Buffer.concat(chunks).toString());
+  const lines = text.trim().split('\n');
+  expect(lines[0]).toBe('t_s,capacitor_voltage_V');
+  expect(lines.length).toBeGreaterThan(100);
+  const last = lines.at(-1).split(',').map(Number);
+  expect(last[1]).toBeCloseTo(5, 1);
+});
+
+test('a bad or out-of-date shared link resets the tab instead of breaking it', async ({ page }) => {
+  test.setTimeout(180_000);
+  const uncaught = [];
+  page.on('pageerror', e => uncaught.push(String(e)));
+  await page.goto('index.html');
+  const ids = await page.$$eval('.sidebar a[data-tab]', as => as.map(a => a.dataset.tab));
+  for (const id of ids) {
+    await open(page, id);
+    const hash = await page.evaluate(() => location.hash);
+    if (!hash.includes('?s=')) continue;
+    const good = JSON.parse(decodeURIComponent(hash.split('?s=')[1]));
+    for (const k of Object.keys(good)) {
+      for (const bad of [null, 'x', 7, [], {}]) {
+        await page.evaluate(h => { location.hash = h; }, `#/${id}${state({ ...good, [k]: bad })}`);
+        await page.waitForTimeout(15);
+        const body = await page.locator('#tabBody').innerText();
+        expect(body.trim().length, `${id} ${k}=${JSON.stringify(bad)}`).toBeGreaterThan(20);
+        expect(body, `${id} ${k}=${JSON.stringify(bad)}`).not.toContain('This tab failed to load');
+      }
+    }
+  }
+  expect(uncaught, uncaught.join('\n')).toEqual([]);
+  errors.length = 0; // the shell logs what it recovered from; uncaught errors are checked above
+});
+
+test('light/dark toggle switches the theme and remembers it', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await open(page, 'open-closed');
+  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await bg();
+  await expect(page.locator('#themeToggle')).toHaveAttribute('aria-label', 'Switch to dark mode');
+  await page.locator('#themeToggle').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await bg()).not.toBe(light);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('#themeToggle')).toHaveAttribute('aria-label', 'Switch to light mode');
+  await page.locator('#themeToggle').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await bg()).toBe(light);
+});
+
+test('About page and Source link', async ({ page }) => {
+  await page.goto('index.html');
+  await expect(page.locator('.brand-sub')).not.toContainText('ECE');
+  await expect(page.locator('#sourceBtn')).toHaveAttribute('href', 'https://github.com/interactive-hardware-interfacing/control-systems-lab');
+  await page.locator('#aboutBtn').click();
+  await expect(page.locator('#tabTitle')).toHaveText('About the Control Systems Lab');
+  await expect(page.locator('#aboutBtn')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#challenge')).toBeHidden();
+  // a section for every ready tab, each with "What it shows" and "How it is simulated"
+  const ids = await page.$$eval('.sidebar a[data-tab]:not(.planned)', as => as.map(a => a.dataset.tab));
+  for (const id of ids) {
+    const sec = page.locator(`#about-${id}`);
+    await expect(sec, id).toBeVisible();
+  }
+  await expect(page.locator('.about-page h3', { hasText: /how it is simulated/i })).toHaveCount(ids.length);
+  // "Open tab" goes to the tab, and the tab tools come back
+  await page.locator('#about-second-order a.link').click();
+  await expect(page.locator('.sidebar a[data-tab="second-order"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#resetTab')).toBeVisible();
+  await expect(page.locator('#aboutBtn')).not.toHaveAttribute('aria-current', 'page');
+});
+
+test('Report menu opens each issue form with the tab and page link filled in', async ({ page }) => {
+  await open(page, 'second-order');
+  await page.fill(key('so-c-n'), '3.3'); await page.press(key('so-c-n'), 'Enter');
+  await page.locator('#reportBtn').click();
+  const items = page.locator('#reportMenu a');
+  await expect(items).toHaveCount(6);
+  await expect(items.first()).toBeFocused();
+  const here = await page.evaluate(() => location.href);
+  const forms = ['1-typo.yml', '2-bug.yml', '3-wrong-result.yml', '4-challenge.yml', '5-idea.yml'];
+  for (let i = 0; i < forms.length; i++) {
+    const url = new URL(await items.nth(i).getAttribute('href'));
+    expect(url.origin + url.pathname).toBe('https://github.com/interactive-hardware-interfacing/control-systems-lab/issues/new');
+    expect(url.searchParams.get('template')).toBe(forms[i]);
+    expect(url.searchParams.get('tab')).toBe('3. Second-order systems');
+    expect(url.searchParams.get('page_link')).toBe(here); // carries the settings
+    expect(here).toContain(encodeURIComponent('"c":3.3'));
+    expect(await items.nth(i).getAttribute('target')).toBe('_blank');
+  }
+  await expect(items.last()).toHaveAttribute('href', /issues\/new\/choose$/);
+  await page.keyboard.press('ArrowDown');
+  await expect(items.nth(1)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#reportMenu')).toBeHidden();
+  await expect(page.locator('#reportBtn')).toBeFocused();
+  // from the About page the tab field says so
+  await page.goto('index.html#/about');
+  await page.locator('#reportBtn').click();
+  expect(new URL(await page.locator('#reportMenu a').first().getAttribute('href')).searchParams.get('tab')).toBe('About page');
+  await page.locator('#tabTitle').click(); // clicking elsewhere closes it
+  await expect(page.locator('#reportMenu')).toBeHidden();
+});
+
+test('no horizontal overflow on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('index.html');
+  const ids = await page.$$eval('.sidebar a[data-tab]', as => as.map(a => a.dataset.tab));
+  for (const id of [...ids, 'about']) {
+    if (id === 'about') await page.goto('index.html#/about'), await expect(page.locator('#tabTitle')).toHaveText('About the Control Systems Lab');
+    else await open(page, id);
+    const w = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(w, id).toBeLessThanOrEqual(390);
+  }
+});

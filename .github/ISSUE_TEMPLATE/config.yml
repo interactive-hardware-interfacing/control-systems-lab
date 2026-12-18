@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How each tab is simulated
+    url: https://interactive-hardware-interfacing.github.io/control-systems-lab/#/about
+    about: The About page says how every tab computes what it shows and what is simplified. Worth a look before reporting a result as wrong.
+  - name: Other labs
+    url: https://interactive-hardware-interfacing.github.io/
+    about: The organization site, with the other labs and demos.

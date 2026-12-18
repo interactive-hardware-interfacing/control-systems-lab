@@ -1,0 +1,57 @@
+name: A result looks wrong
+description: An output, truth table, waveform, count or readout disagrees with a hand calculation, a textbook or another tool.
+title: "[Result] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every result in the lab is meant to be checkable. Tell us what the lab shows, what you expected, and where the expected value comes from. Once it is settled, a test for it is added so it stays fixed.
+        The About page says how each tab is simulated and what is deliberately simplified (for example, the plants are idealized models with round-number parameters), which may explain a difference.
+  - type: input
+    id: tab
+    attributes:
+      label: Tab
+      description: Filled in when you use the lab's Report button.
+      placeholder: 6. Adders
+    validations:
+      required: true
+  - type: input
+    id: page_link
+    attributes:
+      label: Page link
+      description: Filled in when you use the Report button. It reopens every setting.
+    validations:
+      required: true
+  - type: input
+    id: quantity
+    attributes:
+      label: Which output or readout
+      placeholder: "Last change settled in"
+    validations:
+      required: true
+  - type: input
+    id: seen
+    attributes:
+      label: What the lab shows
+      placeholder: 19 ns
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: What you expected
+      placeholder: 16 ns
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where the expected value comes from
+      description: A hand calculation, a textbook (with page or equation), a truth table, or another simulator. Show the working if it is short.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else (optional)

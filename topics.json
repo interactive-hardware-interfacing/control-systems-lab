@@ -1,0 +1,152 @@
+{
+  "units": [
+    {
+      "id": "A",
+      "title": "A. Feedback ideas"
+    },
+    {
+      "id": "B",
+      "title": "B. PID"
+    },
+    {
+      "id": "C",
+      "title": "C. Analysis"
+    },
+    {
+      "id": "D",
+      "title": "D. Optimal and predictive"
+    }
+  ],
+  "tabs": [
+    {
+      "id": "open-closed",
+      "num": 1,
+      "unit": "A",
+      "title": "Open vs closed loop",
+      "status": "ready",
+      "summary": "Cruise control on a hill. An open-loop car keeps the engine force that suits flat road; a closed-loop car measures its speed and corrects. Change the gain, the hill, the load and the sensor noise.",
+      "challenge": "With a 6% hill, the car loaded and speedometer noise on, find a gain that keeps the speed within 2.5 km/h of 100 km/h the whole way, while keeping throttle jitter under 250 N.",
+      "theory": "<h3>Open loop</h3><p>An open-loop controller acts without measuring the result. The cruise control here stores the engine force that holds 100 km/h on flat road for an empty car and applies it no matter what. Anything it did not plan for (a hill, extra load, a headwind) changes the speed, and nothing corrects it.</p><h3>Closed loop</h3><p>A closed-loop controller measures the output, compares it with the setpoint, and acts on the error:</p><p class='eq'>F = F<sub>0</sub> + K<sub>p</sub> (v<sub>set</sub> − v<sub>measured</sub>)</p><p>On the hill the car slows a little, the error grows, and the extra force pushes it back up. This is proportional control; tab 5 looks at it in detail.</p><h3>Why some error remains</h3><p>At steady state on the hill the extra force needed must come from the error itself, so a proportional controller always leaves some error. Doubling K<sub>p</sub> roughly halves it. Integral action (tab 6) removes it.</p><h3>Why not a huge gain?</h3><p>The controller only sees the measured speed, noise included. The gain multiplies the noise as much as the real error, so a high gain makes the engine force jump around (a jerky ride). Real loops also have limits: an engine has a maximum force, and with the force limit on no gain can hold speed up a hill the engine cannot climb.</p><h3>Where this goes next</h3><p>Every controller in this lab, PID to model predictive control, is a closed loop. Signals and systems and control systems courses analyse loops like this one.</p>"
+    },
+    {
+      "id": "first-order",
+      "num": 2,
+      "unit": "A",
+      "title": "First-order systems",
+      "status": "ready",
+      "summary": "RC circuits and DC motor speed respond to a step the same way: an exponential rise with time constant τ. Change R, C or the motor's inertia and see 63.2% at t = τ.",
+      "challenge": "Choose the Mystery box. Measure its gain K and time constant τ from the step response and type both, each within 5%.",
+      "theory": "<h3>One energy store, one time constant</h3><p>A system with one place to store energy (a capacitor's charge, a rotor's spin, a room's heat) follows</p><p class='eq'>τ dy/dt + y = K u</p><p>After a step of size U at t = 0, starting from rest:</p><p class='eq'>y(t) = K U (1 − e<sup>−t/τ</sup>)</p><h3>Reading τ and K from a plot</h3><p>K is the final change of the output divided by the change of the input. At t = τ the output has covered 1 − e<sup>−1</sup> = 63.2% of its way; after 3τ, 95%; after 5τ, 99.3%. The initial slope, extended, reaches the final value at t = τ.</p><h3>The RC circuit</h3><p class='eq'>τ = R C</p><h3>The DC motor</h3><p>With the coil's inductance neglected (it is much faster than the rotor), voltage V drives current i = (V − K<sub>e</sub>ω)/R, and torque K<sub>t</sub> i spins inertia J against friction bω:</p><p class='eq'>τ = J R / (b R + K<sub>t</sub>K<sub>e</sub>), &nbsp; K = K<sub>t</sub> / (b R + K<sub>t</sub>K<sub>e</sub>)</p><p>The back-EMF K<sub>e</sub>ω is why a motor's speed levels off: the faster it spins, the less current flows. It is the same induction as in the EMF lab.</p>"
+    },
+    {
+      "id": "second-order",
+      "num": 3,
+      "unit": "A",
+      "title": "Second-order systems",
+      "status": "ready",
+      "summary": "A mass on a spring with a damper, and a series RLC circuit, share one equation. Change the parts and watch the natural frequency ωn and damping ratio ζ set the overshoot, ringing and settling time.",
+      "challenge": "With the mass-spring-damper at m = 1 kg and k = 25 N/m, choose the damping c so the step response overshoots by at most 5% and settles within 2% in at most 1.0 s.",
+      "theory": "<h3>Two energy stores</h3><p>A mass and a spring (kinetic and potential energy), or an inductor and a capacitor, can pass energy back and forth, so the response can ring:</p><p class='eq'>y'' + 2ζω<sub>n</sub> y' + ω<sub>n</sub><sup>2</sup> y = ω<sub>n</sub><sup>2</sup> K u</p><p>Mass-spring-damper: ω<sub>n</sub> = √(k/m), ζ = c / (2√(km)). Series RLC: ω<sub>n</sub> = 1/√(LC), ζ = (R/2)√(C/L).</p><h3>Damping ratio</h3><p>ζ < 1: underdamped, it overshoots and rings. ζ = 1: critically damped, the fastest response with no overshoot. ζ > 1: overdamped, slow and smooth.</p><h3>Formulas for the underdamped step</h3><p class='eq'>overshoot = 100 e<sup>−ζπ/√(1−ζ²)</sup> % &nbsp; &nbsp; peak time = π / ω<sub>d</sub>, ω<sub>d</sub> = ω<sub>n</sub>√(1−ζ²)</p><p class='eq'>2% settling time ≈ 4 / (ζω<sub>n</sub>)</p><p>The settling formula is an estimate from the decay envelope; the measured value can differ, especially near ζ = 1.</p><h3>Poles</h3><p>The response is a sum of e<sup>st</sup> terms, where s are the roots (poles) of s² + 2ζω<sub>n</sub>s + ω<sub>n</sub>² = 0. The real part sets how fast it decays; the imaginary part sets how fast it rings. Tab 9 goes further.</p><h3>Why a little overshoot is good</h3><p>Many designs aim for ζ between about 0.6 and 0.8: a few percent of overshoot buys a much faster settle than ζ = 1.</p>"
+    },
+    {
+      "id": "on-off",
+      "num": 4,
+      "unit": "A",
+      "title": "On-off with hysteresis",
+      "status": "ready",
+      "summary": "A thermostat switches a heater fully on or fully off. A hysteresis band stops it switching on every flicker of sensor noise, but heat stored in the radiator carries the room past the band.",
+      "challenge": "With sensor noise on and the radiator on, choose a band that keeps the room within 21 ± 0.6 °C after the first hour, with at most 8 switchings an hour.",
+      "theory": "<h3>On-off (bang-bang) control</h3><p>Many actuators are only on or off: a heater, a compressor, a relay, a valve. The simplest controller turns the actuator on when the output is too low and off when it is too high.</p><h3>Why hysteresis</h3><p>With a single threshold, sensor noise near the setpoint flips the decision on every reading, wearing out relays and compressors. A hysteresis band uses two thresholds: on below the lower one, off above the upper one, and in between keep the last decision. A noise flicker smaller than the band cannot cause a switch.</p><p class='eq'>on if T < T<sub>set</sub> − band/2 &nbsp; &nbsp; off if T > T<sub>set</sub> + band/2</p><h3>Why the temperature leaves the band</h3><p>The heater warms the radiator, and the radiator warms the room. When the thermostat turns the heater off, the hot radiator keeps heating the room, so the temperature rises past the upper threshold. The same lag makes it fall past the lower one. Untick the radiator to see the difference.</p><h3>The trade-off</h3><p>A wider band switches less often but lets the temperature swing more. Once the band is wider than the noise, widening it further helps less than you might expect: the radiator's stored heat adds a swing of its own, whatever the band.</p><h3>Links</h3><p>This is a Schmitt trigger in software: the same idea that cleans up a noisy button in the digital logic lab. Many power converters and motor drivers use hysteresis control too.</p>"
+    },
+    {
+      "id": "proportional",
+      "num": 5,
+      "unit": "B",
+      "title": "Proportional control",
+      "status": "planned",
+      "phase": 3,
+      "summary": "Gain versus steady-state error and oscillation."
+    },
+    {
+      "id": "pid",
+      "num": 6,
+      "unit": "B",
+      "title": "PI and PID",
+      "status": "planned",
+      "phase": 3,
+      "summary": "Integral windup, anti-windup, derivative kick, and a tuning challenge."
+    },
+    {
+      "id": "discrete-pid",
+      "num": 7,
+      "unit": "B",
+      "title": "Discrete-time PID",
+      "status": "planned",
+      "phase": 3,
+      "summary": "A slow sample time makes a stable loop ring and then go unstable."
+    },
+    {
+      "id": "plant-gallery",
+      "num": 8,
+      "unit": "B",
+      "title": "Plant gallery",
+      "status": "planned",
+      "phase": 3,
+      "summary": "The same PID on a motor, a cart-pole and a drone: why one tuning does not fit all."
+    },
+    {
+      "id": "poles",
+      "num": 9,
+      "unit": "C",
+      "title": "Poles and step response",
+      "status": "planned",
+      "phase": 3,
+      "summary": "Drag poles in the s-plane and the step response updates live."
+    },
+    {
+      "id": "root-locus",
+      "num": 10,
+      "unit": "C",
+      "title": "Root locus",
+      "status": "planned",
+      "phase": 3,
+      "summary": "A gain slider moves the closed-loop poles along the locus."
+    },
+    {
+      "id": "bode",
+      "num": 11,
+      "unit": "C",
+      "title": "Bode and margins",
+      "status": "planned",
+      "phase": 3,
+      "summary": "Gain and phase margin, and how they predict a loop's ringing."
+    },
+    {
+      "id": "state-space",
+      "num": 12,
+      "unit": "C",
+      "title": "State space",
+      "status": "planned",
+      "phase": 3,
+      "summary": "x′ = Ax + Bu, phase portraits, eigenvalues as poles."
+    },
+    {
+      "id": "mpc",
+      "num": 13,
+      "unit": "D",
+      "title": "Basic MPC, closed loop",
+      "status": "planned",
+      "phase": 4,
+      "summary": "Plan ahead, apply the first move, measure, plan again; with input and position limits."
+    },
+    {
+      "id": "mpc-challenge",
+      "num": 14,
+      "unit": "D",
+      "title": "MPC challenge",
+      "status": "planned",
+      "phase": 4,
+      "summary": "Park a cart at a wall without crossing it, under force limits."
+    }
+  ]
+}

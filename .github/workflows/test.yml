@@ -1,0 +1,100 @@
+name: test and deploy
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Engine unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm test
+
+  reference:
+    name: Reference checks (SciPy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install NumPy and SciPy
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r tests/reference/requirements.txt
+      - run: .venv/bin/python tests/reference/check.py
+
+  # Runs twice: on the source as it is in the repository, and on the stamped copy that
+  # scripts/build-site.mjs makes for Pages, so what is tested is exactly what is deployed.
+  browser:
+    name: Browser tests (${{ matrix.site }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [source, built]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build the site as it will be deployed
+        if: matrix.site == 'built'
+        run: node scripts/build-site.mjs _site "${GITHUB_SHA::12}"
+      - run: npx playwright test
+        env:
+          SITE_DIR: ${{ matrix.site == 'built' && '_site' || '.' }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.site }}
+          path: playwright-report/
+          retention-days: 7
+
+  # Publishes the site only from main, and only after every test job passes.
+  # Only the files the page needs are uploaded: tests, docs (instructor notes with
+  # challenge answers) and package files stay in the repository, not on the site.
+  # After deploying, it checks the live site serves this commit's files.
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [engine, reference, browser]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the site (only the page's files, module URLs stamped with this commit)
+        run: node scripts/build-site.mjs _site "${GITHUB_SHA::12}"
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5
+      - name: Check the live site
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: node scripts/smoke-live.mjs "$PAGE_URL" "${GITHUB_SHA::12}"
