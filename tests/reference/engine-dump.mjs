@@ -6,6 +6,8 @@ import { simulate, rk4Step } from '../../engine/sim.js';
 import { bicycle, CAR } from '../../engine/vehicle.js';
 import * as P from '../../engine/plants.js';
 import { flatRoadForce } from '../../engine/plants.js';
+import * as L from '../../engine/linear.js';
+import { butterworth4 } from '../../engine/scenarios.js';
 
 const cases = [];
 const add = (kind, params, plant, input, tEnd, dt) => {
@@ -30,6 +32,14 @@ for (const p of [{ R: 5, L: 0.1, C: 1e-4 }, { R: 60, L: 0.1, C: 1e-4 }, { R: 200
   add('car', { m, road, F0, v0: 100 / 3.6, CdA: 0.7, rho: 1.2, Crr: 0.012, tauEngine: 0.5 }, P.car({ m, road, v0: 100 / 3.6, F0 }), F0, 50, 0.01);
 }
 {
+  // the full DC motor (coil, rotor, angle, sensor filter), with a load torque
+  const p = { ...P.MOTOR, load: 0.004 };
+  add('dcmotor', p, P.dcMotor({ ...P.MOTOR, output: 'speed', load: () => p.load }), 6, 0.4, 1e-5);
+  // the cart-pole falling from 6 degrees while pushed, and the drone with a fixed thrust command
+  for (const F of [0, 3]) add('cartpole', { ...P.CARTPOLE, theta0: 0.1, F }, P.cartPole({ ...P.CARTPOLE, theta0: 0.1 }), F, 0.9, 1e-4);
+  add('drone', { ...P.DRONE, z0: 1, T: 15 }, P.drone({ ...P.DRONE, z0: 1 }), 15, 3, 1e-3);
+}
+{
   // the track car, open loop: a steering command and engine or brake force held fixed, from 20 m/s.
   // Hard enough steering to push the tyres past their peak, so the nonlinear part is exercised.
   for (const [steer, Fx, carOpts] of [[0.03, 800, { mu: 1 }], [0.12, 0, { mu: 0.6, frontShare: 0.45 }], [0.04, -3000, { mu: 0.8, rearGrip: 0.85 }]]) {
@@ -45,6 +55,31 @@ for (const p of [{ R: 5, L: 0.1, C: 1e-4 }, { R: 60, L: 0.1, C: 1e-4 }, { R: 200
       if (Math.abs(Math.atan2(x[4], x[3])) > Math.PI / 4 || x[3] < 1) throw new Error(`reference case ${steer}/${Fx} leaves the model's range`);
     }
     cases.push({ kind: 'bicycle', params: { ...car, steer, Fx }, input: Fx, t, states: X });
+  }
+}
+{
+  // Unit C's analysis tools: transfer functions as coefficient lists, highest power first
+  const pm = L.polyMul;
+  const loops = {
+    triple: { num: [1], den: pm([1, 0], pm([1, 2], [1, 5])) },
+    zero: { num: [1, 1], den: pm([1, 0], pm([1, 3], [1, 6])) },
+    motor: P.motorSpeedPoly(P.MOTOR),
+  };
+  // the frequency grids are the ones tab 11 draws (a delay's phase must be sampled finely enough to unwrap)
+  for (const [name, tf, K, delay, tEnd, [w0, w1]] of [['triple', loops.triple, 11.37, 0, 12, [0.01, 100]], ['zero', loops.zero, 20, 0, 6, [0.01, 100]],
+    ['motor', loops.motor, 0.32, 0, 0.15, [1, 1e4]], ['motor', loops.motor, 0.1, 0.002, 0.15, [1, 1e4]], ['triple', loops.triple, 2, 0.5, 20, [0.01, 100]]]) {
+    const ol = { num: L.polyScale(tf.num, K), den: tf.den };
+    const cl = L.closeLoop(tf, K);
+    const sr = L.stepResponse(cl, tEnd, 1500);
+    const pick = sr.t.map((_, i) => i).filter(i => i % 5 === 0);
+    cases.push({ kind: 'analysis', params: { loop: name, K, delay }, num: ol.num, den: ol.den, clDen: cl.den,
+      poles: L.roots(cl.den), margins: L.margins(ol, { w0: 1e-3, w1: 1e5, delay }),
+      bode: L.bode(ol, { w0, w1, n: 400, delay }), t: pick.map(i => sr.t[i]), y: pick.map(i => sr.y[i]) });
+  }
+  for (const w of [2.5, 3.7]) {
+    const { A, B } = P.cartPoleLinear(P.CARTPOLE);
+    const poles = butterworth4(w);
+    cases.push({ kind: 'placement', params: { w }, A, B, poles, K: L.ackermann(A, B, poles), eig: L.eig(A) });
   }
 }
 process.stdout.write(JSON.stringify(cases));

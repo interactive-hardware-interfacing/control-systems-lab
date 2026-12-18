@@ -1,6 +1,6 @@
 # Instructor notes
 
-These notes cover the ready tabs (Unit A, tabs 1–4): open and closed loop, first- and second-order systems, and on-off control. They are written for the instructor and TAs. Tabs 5–14 (PID, analysis, MPC) will be added in later build phases.
+These notes cover the ready tabs: Unit A (tabs 1–4: open and closed loop, first- and second-order systems, on-off control), Unit B (tabs 5–8: PID), Unit C (tabs 9–12: poles, root locus, Bode, state space) and Unit E (tabs 15–17: vehicles on a track). They are written for the instructor and TAs. Tabs 13–14 (MPC) will be added in a later build phase.
 
 The answer notes below are visible to anyone who opens the repository. If that matters for graded work, use the variations listed under each tab instead of the default challenges.
 
@@ -53,6 +53,86 @@ The answer notes below are visible to anyone who opens the repository. If that m
 **Variations:** without noise, how narrow can the band be before switching exceeds 8 per hour?; estimate the heater's duty cycle from the heat balance (loss at 21 °C is (21 − 5)/0.01 = 1.6 kW of 2.5 kW, so 64%) and compare with the readout.
 
 **Link forward:** the digital logic lab's debouncing tab (Schmitt trigger); PID (tab 6) for a controller that modulates instead of switching.
+
+## 5. Proportional control
+
+**Goals:** proportional control; why P leaves a steady error, 1/(1 + K Kp); gain versus overshoot; instability past a critical gain; the Routh–Hurwitz test as a way to find it without simulating.
+
+**In class:** start at Kp = 0.05: slow, half the setpoint missing. Double Kp a few times and read the measured error against the formula each time. Then go past the critical gain (1.23 V per rad/s) and watch it grow. Turn on the load: the error grows by the same factor. Turn on the voltage limit at high gain and point out that saturation hides overshoot, which is why the challenge turns it off.
+
+**Challenge note:** with the limit, load and noise off, gains of 0.21 to 0.24 V per rad/s pass (20% error needs Kp ≥ 0.21; 25% overshoot allows Kp ≤ 0.24). The narrowness is the point: P alone cannot have small error and a calm response.
+
+**Variations:** predict the error at Kp = 0.4 from the formula, then measure; find the critical gain by bisection in the tab and compare with Routh; with the load on, what gain keeps the speed within 10% of the setpoint?
+
+## 6. PI and PID
+
+**Goals:** what each term does; integral action against a load; windup and anti-windup; derivative kick; filtered derivatives; tuning by hand.
+
+**In class:** P only (Kp 4): fast, but the load at 0.8 s leaves a few degrees of error. Add Kd to allow more Kp without overshoot. Add a little Ki: the error after the load disappears. Then show windup: anti-windup off, Ki 60, and point at the I trace climbing while the voltage sits at 12 V. Then derivative kick: derivative-on-measurement off and the D trace spikes about 100 V at the step.
+
+**Challenge note:** passes need all three terms. Examples: Kp 10, Ki 5, Kd 0.3 (4.4% overshoot, 0.22 s); Kp 8, Ki 5, Kd 0.25; Kp 15, Ki 10, Kd 0.4. Ki = 0 always leaves the load error; Kd = 0 always overshoots too much. Larger Ki speeds up load recovery but adds overshoot to the step, a classic trade-off; setpoint weighting would separate the two and is a good discussion point.
+
+**Variations:** find the largest Ki that still passes; meet the spec with the voltage limit at 6 V (edit the code, or discuss what changes); compare load recovery with and without anti-windup.
+
+## 7. Discrete-time PID
+
+**Goals:** sampling and the zero-order hold; the hold as a Ts/2 delay; how sampling destabilizes a loop that is stable in continuous time; the exact discrete-time pole for P control of a first-order plant.
+
+**In class:** start at 5 ms with the continuous run shown: the two curves overlap. Slide Ts up: at 20 ms the sampled loop overshoots; at 30 ms it rings; at 40 ms it is unstable. Point at the staircase voltage and the dots: between dots the controller is blind. The readout "P alone would go unstable above" shows the exact boundary from the discrete pole.
+
+**Challenge note:** with Kp 0.2 and Ki 3, 18 ms and 19 ms pass (2.3% and 8.6% overshoot); 20 ms gives 14.9%. The jump is steep: the overshoot is about 1% up to 17 ms.
+
+**Variations:** with Ki = 0, check the readout's critical gain by finding the boundary in the tab; how many samples per time constant does the 19 ms answer correspond to (about 4)? Compare with the 10–20 rule of thumb and discuss why this loop tolerates slower sampling.
+
+## 8. Plant gallery
+
+**Goals:** one controller structure, many plants; unstable and double-integrator plants; why gains have units and do not transfer; feedforward (hover thrust).
+
+**In class:** pendulum with P only: it falls or oscillates. Add D: it stands. Point at the cart drifting away and set up tab 12. Drone with P only: it bounces round 5 m (49% overshoot); add D. Then try the good motor gains on the other two.
+
+**Challenge note:** example passing gains: motor Kp 10, Ki 5, Kd 0.3; pendulum Kp 40, Ki 0, Kd 3 (with Ki = 0, any Kp from 20 up with Kd from 2 to 8 works); drone Kp 8, Ki 0.5, Kd 6 (it needs Kd of at least about 2, and more as Kp rises). The gains are stored per plant in the link.
+
+**Variations:** what is the smallest pendulum Kp that can hold it at all? (It must beat gravity: roughly (M + m) g, about 12 N per rad.) Remove the drone's hover feedforward in the code and see how much integral it then needs.
+
+## 9. Poles and step response
+
+**Goals:** reading a step response from the pole positions: the angle from the negative real axis sets the damping ratio and so the overshoot, the distance from the imaginary axis sets the decay rate and so the settling time (about 4/σ); two real poles and a dominant pole; what a zero does.
+
+**In class:** start at −1 ± 4j (45.6% overshoot, settling about 4 s). Slide the real part left and watch settling shrink while the overshoot falls; slide the imaginary part down and watch only the overshoot fall. Then switch to two real poles and move one far left: the response turns into the slow pole's first-order curve. Add a zero near the poles and show the overshoot it adds with no change to the poles.
+
+**Challenge note:** a pair with no zero, overshoot ≤ 5% (ζ ≥ 0.69) and settling ≤ 1 s. The shaded region is the answer: at a real part of −5, imaginary parts from 2 to about 5 pass; at −4, only about 2.5 to 3 pass (the 4/σ estimate says 1 s exactly, so the measured settling decides); at −3 nothing passes. Dragging the marker into the shaded region is enough.
+
+**Variations:** where must the poles go for 10% overshoot and 0.5 s settling? With a zero at −3, how far left must the poles move to keep the overshoot under 5%?
+
+## 10. Root locus
+
+**Goals:** the closed-loop poles as a function of gain; where branches start and end; breakaway points and asymptotes; finding a gain for a damping ratio; the crossing into the right half-plane as the gain margin.
+
+**In class:** on 1/(s(s+2)(s+5)), raise K from small: two poles meet, break away and curve right; the third goes left. The crossing is at K = 70, s = ±j√10. Then the loop with a zero: its branches bend back and stay in the left half-plane. Finally the motor loop: the crossing gain is 1.227, the Routh result from tab 5.
+
+**Challenge note:** for 1/(s(s+2)(s+5)), ζ = 0.5 ± 0.02 on the dominant pair needs K between about 10.8 and 12.0 (11.37 gives 0.5 exactly).
+
+**Variations:** find by hand where the asymptotes meet the real axis (σ = −7/3) and check against the plot; what gain gives the fastest decay on the dominant pair?
+
+## 11. Bode and margins
+
+**Goals:** reading gain and phase margins from a Bode plot; the rule of thumb ζ ≈ PM/100; that a delay leaves the magnitude alone and costs ωcT of phase; the same critical gain seen three ways.
+
+**In class:** the motor loop at K = 0.1 has a phase margin of 99° and a gain margin of 12.3×, which is 1.227/0.1: the same critical gain as tab 5 and tab 10. Raise K and watch the phase margin fall and the closed-loop step start to ring. Then add delay at K = 0.32: 45° of margin at no delay becomes about 41° at 1 ms, 37° at 2 ms and 26° at 5 ms.
+
+**Challenge note:** the motor loop with no delay; K between about 0.297 and 0.346 V per rad/s gives 45 ± 3° (0.32 gives 45.0° at 68 rad/s, with a gain margin of 3.83×). Choosing another loop or adding a delay is reported as not meeting the challenge.
+
+**Variations:** what delay takes the K = 0.32 loop to zero phase margin? (The crossover does not move with delay, so ωcT = 45° gives T = 0.785/67.9 ≈ 11.6 ms; check it in the tab.) Compare the rule of thumb ζ ≈ PM/100 with the overshoot measured in the step response.
+
+## 12. State space
+
+**Goals:** a system as x' = Ax; eigenvalues as poles; the phase portrait (spiral, node, saddle, centre); controllability; full state feedback u = −Kx placing every pole at once with Ackermann's formula; a linear design tested on the nonlinear plant; actuator limits as the real bound on how fast poles can go.
+
+**In class:** in the portrait part, start from the default stable spiral, make d positive to get an unstable spiral, then flip the sign of b for a saddle. Relate each picture to the eigenvalues shown. Then the feedback part: the cart-pole from tab 8 starts 0.5 m off centre and 8° over. PID in tab 8 could hold the pole up but let the cart drift; state feedback brings both home. Raise the pole radius and watch the force peak grow.
+
+**Challenge note:** radii from about 3.2 to 4.1 rad/s pass. Below that the cart is still more than 1 cm out at 4 s; from about 4.2 the force reaches its 20 N limit, and from about 5.4 the pole falls over. The default radius of 2 is too slow.
+
+**Variations:** start the pole at 15° and find the new window; place the four poles on a line instead of a circle by editing `butterworth4` in `engine/scenarios.js`, and compare the peak force.
 
 ## 15. Cornering physics
 

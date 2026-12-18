@@ -103,6 +103,109 @@ test('4 on-off: no band chatters, a wide band swings too far, a middle band pass
   await passed(page);
 });
 
+test('5 proportional: too little gain leaves error, too much overshoots, a narrow window passes', async ({ page }) => {
+  await open(page, 'proportional');
+  await setNum(page, 'pr-kp', 0.15);
+  await expect(msg(page)).toContainText('Raise the gain');
+  await setNum(page, 'pr-kp', 0.3);
+  await expect(msg(page)).toContainText('Lower the gain');
+  await setNum(page, 'pr-kp', 1.4);
+  await expect(page.locator('#tabBody')).toContainText('Unstable');
+  await setNum(page, 'pr-kp', 0.22);
+  await passed(page);
+});
+
+test('6 PID: without I the load leaves an error; P, I and D together pass', async ({ page }) => {
+  await open(page, 'pid');
+  await setNum(page, 'pi-kp', 10); await setNum(page, 'pi-kd', 0.3);
+  await expect(msg(page)).toContainText('end error');
+  await setNum(page, 'pi-ki', 5);
+  await passed(page);
+});
+
+test('7 discrete PID: slow sampling overshoots, then the limit passes', async ({ page }) => {
+  await open(page, 'discrete-pid');
+  await setNum(page, 'dp-ts', 25);
+  await expect(msg(page)).toContainText('more than 10%');
+  await setNum(page, 'dp-ts', 45);
+  await expect(page.locator('#tabBody')).toContainText('Unstable at this sample time');
+  await setNum(page, 'dp-ts', 10);
+  await expect(msg(page)).toContainText('How slow can it go');
+  await setNum(page, 'dp-ts', 19);
+  await passed(page);
+});
+
+test('8 plant gallery: each plant keeps its own gains, and all three can be tuned', async ({ page }) => {
+  await open(page, 'plant-gallery');
+  await expect(msg(page)).toContainText('0 of 3');
+  const tune = async (plant, kp, ki, kd) => {
+    await click(page, `pg-plant-${plant}`);
+    await setNum(page, `pg-kp-${plant}`, kp); await setNum(page, `pg-ki-${plant}`, ki); await setNum(page, `pg-kd-${plant}`, kd);
+    await expect(page.locator('#tabBody p.ok')).toContainText('Meets the goal');
+  };
+  await tune('motor', 10, 5, 0.3);
+  await tune('pendulum', 40, 0, 3);
+  await click(page, 'pg-plant-motor');
+  await expect(page.locator(key('pg-kp-motor-n'))).toHaveValue('10'); // still there
+  await tune('drone', 8, 0.5, 6);
+  await passed(page);
+});
+
+test('9 poles: dragging a pole moves it; too little damping or decay fails; the region passes', async ({ page }) => {
+  await open(page, 'poles');
+  const handle = page.locator('[data-handle="p"]');
+  const box = await handle.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2 + 20, { steps: 6 });
+  await page.mouse.up();
+  expect(Number(await page.locator(key('po-re-n')).inputValue())).toBeLessThan(-1.5); // dragged left
+  await setNum(page, 'po-re', -5); await setNum(page, 'po-im', 6);
+  await expect(msg(page)).toContainText('more damping');
+  await setNum(page, 'po-re', -3); await setNum(page, 'po-im', 2);
+  await expect(msg(page)).toContainText('further left');
+  await setNum(page, 'po-re', -5); await setNum(page, 'po-im', 3);
+  await passed(page);
+});
+
+test('10 root locus: the motor loop crosses at the Routh gain; K of about 11.4 gives zeta 0.5', async ({ page }) => {
+  await open(page, 'root-locus');
+  await click(page, 'rl-loop-motor');
+  await expect(page.locator('#tabBody')).toContainText('K = 1.227');
+  await click(page, 'rl-loop-triple');
+  await setNum(page, 'rl-k', 5);
+  await expect(msg(page)).toContainText('raise K');
+  await setNum(page, 'rl-k', 11.4);
+  await passed(page);
+});
+
+test('11 Bode: margins agree with tab 5, and K of about 0.32 gives 45 degrees', async ({ page }) => {
+  await open(page, 'bode');
+  await expect(page.locator('#tabBody')).toContainText('12.3\u00d7');
+  await setNum(page, 'bo-k', 0.32);
+  await passed(page);
+  await setNum(page, 'bo-delay', 0.002); // the check itself asks for no delay
+  await expect(msg(page)).toContainText('no delay');
+});
+
+test('12 state space: the portrait names the behaviour; state feedback must be neither too slow nor too fast', async ({ page }) => {
+  await open(page, 'state-space');
+  await expect(page.locator('#tabBody')).toContainText('stable spiral');
+  await setNum(page, 'ss-d', 0.5);
+  await expect(page.locator('#tabBody')).toContainText('unstable spiral');
+  await setNum(page, 'ss-b', -1);
+  await expect(page.locator('#tabBody')).toContainText('saddle');
+  await click(page, 'ss-part-feedback');
+  await setNum(page, 'ss-w', 2.5);
+  await expect(msg(page)).toContainText('too slow');
+  await setNum(page, 'ss-w', 4.6);
+  await expect(msg(page)).toContainText('limit');
+  await setNum(page, 'ss-w', 6);
+  await expect(msg(page)).toContainText('fell over');
+  await setNum(page, 'ss-w', 3.7);
+  await passed(page);
+});
+
 const fillNum = async (page, k, v) => { await page.fill(key(k), String(v)); await page.press(key(k), 'Enter'); };
 const run = async (page, prefix) => {
   await click(page, `${prefix}-run`);

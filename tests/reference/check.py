@@ -12,6 +12,12 @@ exponential (scipy.linalg.expm): for a constant input u,
 with the integral taken from the exponential of an augmented matrix (Van Loan's method). The car is nonlinear, so it is solved with
 scipy.integrate.solve_ivp at tight tolerances. Exits 1 if any trajectory differs by more than
 1e-6 of its range.
+
+Unit C's analysis tools (engine/linear.js) are checked the same way: closed-loop poles against
+numpy.roots, Bode magnitude and phase against scipy.signal.freqs, gain and phase margins against
+crossings found here with brentq, closed-loop step responses against scipy.signal.step, and
+Ackermann pole placement on the linearized cart-pole against scipy.signal.place_poles. Closed-loop
+poles are those of the loop without its delay, as on tab 10.
 """
 import json
 import math
@@ -20,7 +26,8 @@ import subprocess
 import sys
 
 import numpy as np
-from scipy import integrate, linalg
+from scipy import integrate, linalg, signal
+from scipy.optimize import brentq
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 cases = json.loads(subprocess.run(["node", os.path.join(HERE, "engine-dump.mjs")], check=True,
@@ -43,6 +50,12 @@ def linear(kind, p):
     if kind == "rlc":
         R, L, C = p["R"], p["L"], p["C"]
         return [[0, 1 / C], [-1 / L, -R / L]], [[0], [1 / L]], [[1, 0]], [[0]], [0, 0]
+    if kind == "dcmotor":
+        R, L, Kt, Ke, J, b, tS = p["R"], p["L"], p["Kt"], p["Ke"], p["J"], p["b"], p["tauS"]
+        # states i, w, theta, sensor; inputs: voltage and a constant load torque
+        A = [[-R / L, -Ke / L, 0, 0], [Kt / J, -b / J, 0, 0], [0, 1, 0, 0], [0, 1 / tS, 0, -1 / tS]]
+        B = [[1 / L, 0], [0, -1 / J], [0, 0], [0, 0]]
+        return A, B, [[0, 0, 0, 1]], [[0, 0]], [0, 0, 0, 0]
     if kind == "room":
         Cr, Rw, P, Ch, Rh = p["Cr"], p["Rw"], p["P"], p["Ch"], p["Rh"]
         A = [[-(1 / Rh + 1 / Rw) / Cr, 1 / (Rh * Cr)], [1 / (Rh * Ch), -1 / (Rh * Ch)]]
@@ -114,7 +127,82 @@ def bicycle_rhs(p):
     return f
 
 
+def check(name, err, tol=1e-6):
+    print(f"{'ok ' if err < tol else 'BAD'} {err:.1e}  {name}")
+    if err >= tol:
+        failures.append(name)
+
+
+def order(z):
+    """Sort roots by real part, then imaginary part, treating real parts equal to 1e-9 as equal, so that
+    a conjugate pair whose real parts differ in the last digit still comes out in the same order."""
+    z = np.asarray(z, dtype=complex)
+    scale = max(np.max(np.abs(z)), 1e-300)
+    return np.array(sorted(z, key=lambda v: (round(v.real / scale, 9), v.imag)))
+
+
+def cplx(ps):
+    return order([complex(re, im) for re, im in ps])
+
+
+def margins_ref(num, den, delay):
+    """Gain and phase crossovers found independently: brentq on |L| = 1 and on the unwrapped phase = -180."""
+    L = lambda w: np.polyval(num, 1j * w) / np.polyval(den, 1j * w) * np.exp(-1j * w * delay)
+    ws = np.logspace(-3, 5, 20001)
+    mag = np.abs(L(ws))
+    ph = np.unwrap(np.angle(L(ws)))
+    i = np.where(np.diff(np.sign(mag - 1)))[0]
+    wc = brentq(lambda w: abs(L(w)) - 1, ws[i[0]], ws[i[0] + 1], xtol=1e-14) if len(i) else None
+    j = np.where(np.diff(np.sign(ph + np.pi)))[0]
+    def phase(w):  # the exact phase, on the branch of the unwrapped grid next to w
+        near = np.interp(w, ws, ph)
+        return near + np.angle(L(w) * np.exp(-1j * near))
+    w180 = brentq(lambda w: phase(w) + np.pi, ws[j[0]], ws[j[0] + 1], xtol=1e-14) if len(j) else None
+    pm = 180 + np.degrees(phase(wc)) if wc else None
+    gm = 1 / abs(L(w180)) if w180 else None
+    return wc, pm, w180, gm
+
+
 for c in cases:
+    if c["kind"] == "analysis":
+        p, num, den = c["params"], np.array(c["num"]), np.array(c["den"])
+        name = f"analysis {p['loop']} K {p['K']} delay {p['delay']}"
+        # closed-loop poles against numpy.roots
+        ref = order(np.roots(np.polyadd(den, num)))
+        check(name + ": closed-loop poles", np.max(np.abs(cplx(c["poles"]) - ref)) / np.max(np.abs(ref)), 1e-8)
+        # Bode magnitude and phase against scipy.signal.freqs (the delay adds -w T to the phase)
+        b = c["bode"]
+        w = np.array([pt["w"] for pt in b])
+        _, H = signal.freqs(num, den, worN=w)
+        db = 20 * np.log10(np.abs(H))
+        ph = np.degrees(np.unwrap(np.angle(H)) - w * p["delay"])
+        ph += 360 * np.round((b[0]["phase"] - ph[0]) / 360)  # same branch as the engine
+        check(name + ": Bode magnitude", np.max(np.abs(db - [pt["mag"] for pt in b])) / np.ptp(db))
+        check(name + ": Bode phase", np.max(np.abs(ph - [pt["phase"] for pt in b])) / np.ptp(ph))
+        # margins
+        wc, pm, w180, gm = margins_ref(num, den, p["delay"])
+        m = c["margins"]
+        check(name + ": phase margin and crossover", max(abs(m["pm"] - pm) / 180, abs(m["wc"] - wc) / wc), 1e-6)
+        if gm is None or m["gm"] is None:  # no -180 crossing: an infinite gain margin, which both must agree on
+            check(name + ": no phase crossover (infinite gain margin)", 0 if gm is None and m["gm"] is None else 1)
+        else:
+            check(name + ": gain margin and crossover", max(abs(m["gm"] - gm) / gm, abs(m["w180"] - w180) / w180), 1e-6)
+        # the closed-loop step response (no delay in the step: the tab uses a Pade model for that) against scipy.signal.step
+        if p["delay"] == 0:
+            t = np.array(c["t"])
+            _, y = signal.step((num, np.polyadd(den, num)), T=t)
+            check(name + ": closed-loop step response", np.max(np.abs(np.array(c["y"]) - y)) / np.ptp(y))
+        continue
+    if c["kind"] == "placement":
+        A, B, K = np.array(c["A"]), np.array(c["B"]).reshape(-1, 1), np.array(c["K"])
+        want = cplx(c["poles"])
+        name = f"pole placement on the cart-pole, radius {c['params']['w']}"
+        check(name + ": open-loop eigenvalues", np.max(np.abs(cplx(c["eig"]) - order(linalg.eigvals(A)))) / np.max(np.abs(want)), 1e-8)
+        got = order(linalg.eigvals(A - B @ K.reshape(1, -1)))
+        check(name + ": eig(A - BK)", np.max(np.abs(got - want)) / np.max(np.abs(want)), 1e-8)
+        ref = signal.place_poles(A, B, want).gain_matrix.ravel()  # single input: the gain is unique
+        check(name + ": gains against scipy.signal.place_poles", np.max(np.abs(K - ref)) / np.max(np.abs(ref)), 1e-8)
+        continue
     if c["kind"] == "bicycle":
         p, t = c["params"], np.array(c["t"])
         sol = integrate.solve_ivp(bicycle_rhs(p), (0, t[-1]), [0, 0, 0, 20, 0, 0, 0], t_eval=t,
@@ -127,14 +215,35 @@ for c in cases:
             failures.append(name)
         continue
     t, y = np.array(c["t"]), np.array(c["y"])
-    if c["kind"] == "car":
+    if c["kind"] in ("cartpole", "drone"):
+        p = c["params"]
+        if c["kind"] == "cartpole":
+            M, m, l, F = p["M"], p["m"], p["l"], p["F"]
+
+            def f(tt, x):
+                _, xd, th, thd = x
+                s, co = math.sin(th), math.cos(th)
+                tmp = (F + m * l * thd * thd * s) / (M + m)
+                thdd = (G * s - co * tmp) / (l * (4 / 3 - m * co * co / (M + m)))
+                return [xd, tmp - m * l * thdd * co / (M + m), thd, thdd]
+            x0, idx = [0, 0, p["theta0"], 0], 2
+        else:
+            m, tau, cd, T = p["m"], p["tauT"], p["cd"], p["T"]
+
+            def f(tt, x):
+                return [x[1], (x[2] - m * G - cd * x[1] * abs(x[1])) / m, (T - x[2]) / tau]
+            x0, idx = [p["z0"], 0, m * G], 0
+        sol = integrate.solve_ivp(f, (0, t[-1]), x0, t_eval=t, method="DOP853", rtol=1e-11, atol=1e-12)
+        ref = sol.y[idx]
+    elif c["kind"] == "car":
         p = c["params"]
         sol = integrate.solve_ivp(car_rhs(p, c["input"]), (0, t[-1]), [p["v0"], 0, p["F0"]], t_eval=t,
                                   method="DOP853", rtol=1e-11, atol=1e-11, max_step=0.05)
         ref = sol.y[0]
     else:
         A, B, C, D, x0 = (np.array(m, dtype=float) for m in linear(c["kind"], c["params"]))
-        u = np.array([float(c["input"])] + ([c["params"]["Tout"]] if c["kind"] == "room" else []))
+        extra = {"room": [c["params"].get("Tout")], "dcmotor": [c["params"].get("load")]}.get(c["kind"], [])
+        u = np.array([float(c["input"])] + extra)
         n, k = A.shape[0], B.shape[1]
         ref = []
         for tt in t:
@@ -151,6 +260,6 @@ for c in cases:
         failures.append(name)
 
 if failures:
-    print(f"\nFAILED: {len(failures)} plant(s) differ from SciPy")
+    print(f"\nFAILED: {len(failures)} check(s) differ from SciPy")
     sys.exit(1)
-print(f"\nall {len(cases)} plant simulations match SciPy")
+print(f"\nall {len(cases)} cases match SciPy (plant simulations, and Unit C's poles, Bode plots, margins, step responses and pole placement)")

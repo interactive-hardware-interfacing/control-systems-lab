@@ -67,72 +67,80 @@
       "num": 5,
       "unit": "B",
       "title": "Proportional control",
-      "status": "planned",
-      "phase": 3,
-      "summary": "Gain versus steady-state error and oscillation."
+      "status": "ready",
+      "summary": "Control a DC motor's speed with V = Kp × error. Raise the gain and the steady-state error shrinks as 1/(1 + K Kp), but the motor overshoots more, and past a critical gain it oscillates and grows.",
+      "challenge": "With the voltage limit, load and noise off, find a gain that leaves at most 20% steady-state error with at most 25% overshoot.",
+      "theory": "<h3>Proportional control</h3><p>The controller's output is proportional to the error: u = K<sub>p</sub> e. It pushes hard when far away and gently when close.</p><h3>Why some error always remains</h3><p>At steady state the motor needs a steady voltage to keep spinning, and with u = K<sub>p</sub> e that voltage can only come from a steady error. For a plant with steady-state gain K, the remaining error is</p><p class='eq'>e<sub>ss</sub> / r = 1 / (1 + K K<sub>p</sub>)</p><p>A load torque adds more error in the same proportion.</p><h3>Why too much gain oscillates</h3><p>The motor has three lags in the loop: the coil's inductance (L/R), the rotor's inertia, and the speed sensor's smoothing. Each adds phase lag; together they can reach 180°, where the feedback arrives upside down. If the loop gain there is 1 or more, every swing feeds the next. The Routh–Hurwitz test finds that gain without simulating: for the cubic a<sub>3</sub>s³ + a<sub>2</sub>s² + a<sub>1</sub>s + a<sub>0</sub>, the loop is stable while a<sub>2</sub>a<sub>1</sub> > a<sub>3</sub>a<sub>0</sub>.</p><h3>Where this goes next</h3><p>Integral action (tab 6) removes the steady error without needing high gain. Tabs 9 to 11 explain the critical gain with poles, the root locus and the Bode plot.</p>"
     },
     {
       "id": "pid",
       "num": 6,
       "unit": "B",
       "title": "PI and PID",
-      "status": "planned",
-      "phase": 3,
-      "summary": "Integral windup, anti-windup, derivative kick, and a tuning challenge."
+      "status": "ready",
+      "summary": "Turn the motor to an angle with PID, against a load on the shaft. See what P, I and D each contribute, how the integral winds up at the voltage limit, and why the derivative should act on the measurement.",
+      "challenge": "With the load and voltage limit on, tune Kp, Ki and Kd for at most 10% overshoot, settling within 2% in at most 0.35 s, and less than 0.3° of error at the end.",
+      "theory": "<h3>The three terms</h3><p class='eq'>u = K<sub>p</sub> e + K<sub>i</sub> ∫ e dt + K<sub>d</sub> de/dt</p><p>P reacts to the present error. I adds up past error, so any steady error, however small, keeps growing the output until the error is gone: it removes the sag a load causes. D reacts to how fast the error is changing, braking the motion before it overshoots: damping.</p><h3>Integral windup</h3><p>When the output is stuck at a limit (here ±12 V), the plant cannot respond any faster, but the integral keeps growing. When the error finally changes sign, the oversized integral has to unwind, causing a long overshoot. Anti-windup stops integrating while the output is saturated and the error would push it further.</p><h3>Derivative kick</h3><p>A setpoint step makes the error jump instantly, so de/dt is enormous for one sample and the D term fires a spike. Taking the derivative of the measurement instead (−dy/dt) gives the same damping without the kick. The derivative is also filtered, because a pure derivative would amplify sensor noise without limit.</p><h3>Tuning by hand</h3><p>A common order: raise K<sub>p</sub> until the response is fast with some overshoot; add K<sub>d</sub> to damp it; add a little K<sub>i</sub> to remove the remaining error, accepting a little more overshoot.</p>"
     },
     {
       "id": "discrete-pid",
       "num": 7,
       "unit": "B",
       "title": "Discrete-time PID",
-      "status": "planned",
-      "phase": 3,
-      "summary": "A slow sample time makes a stable loop ring and then go unstable."
+      "status": "ready",
+      "summary": "A microcontroller reads the sensor and updates its output every Ts seconds, holding the output in between. Stretch the sample time and a well-behaved PI loop starts to ring, then goes unstable.",
+      "challenge": "With Kp = 0.2 and Ki = 3, find the longest sample time (to the millisecond) that keeps the overshoot at or under 10%.",
+      "theory": "<h3>Sample and hold</h3><p>A digital controller sees the output only at sample times and holds its own output constant in between (a zero-order hold). On average that acts like a delay of Ts/2, and delay is what destabilizes feedback loops.</p><h3>An exact example</h3><p>Proportional control of a first-order plant K/(τs + 1) through a hold gives, from one sample to the next,</p><p class='eq'>y[k+1] = a y[k] + (1 − a) K K<sub>p</sub> (r − y[k]), &nbsp; a = e<sup>−Ts/τ</sup></p><p>The loop's pole is p = a − (1 − a) K K<sub>p</sub>. When p is negative the output alternates around the setpoint (ringing at the sample rate); when p < −1 it grows. So a plant that is stable at any gain in continuous time becomes unstable once K K<sub>p</sub> > (1 + a)/(1 − a).</p><h3>Rules of thumb</h3><p>Sample about 10 to 20 times per closed-loop time constant, or faster. The discrete PID here is written as a microcontroller would run it: integral by the rectangle rule, derivative by a filtered backward difference.</p>"
     },
     {
       "id": "plant-gallery",
       "num": 8,
       "unit": "B",
       "title": "Plant gallery",
-      "status": "planned",
-      "phase": 3,
-      "summary": "The same PID on a motor, a cart-pole and a drone: why one tuning does not fit all."
+      "status": "ready",
+      "summary": "The same PID structure on three plants: a motor's angle, a pendulum balanced on a cart, and a drone's height. Each needs its own gains, for reasons you can see in its physics.",
+      "challenge": "Tune all three plants to meet their goals.",
+      "theory": "<h3>Three plants, three personalities</h3><p><b>Motor position</b>: an integrator (angle is the integral of speed) with friction. It holds an angle on its own, so P alone works, but a load leaves an error that only I removes.</p><p><b>Inverted pendulum</b>: unstable. Left alone a small lean grows like e<sup>λt</sup> with λ = √(g / (l (4/3 − m/(M+m)))), about 4 per second here. The controller must push the cart under the pole faster than it falls: P must beat gravity and D must damp the swing. Controlling only the angle leaves the cart free to drift.</p><p><b>Drone altitude</b>: thrust sets acceleration, so height is the double integral of the controller's output, with almost no natural damping. P alone makes it bounce; D supplies the damping. The hover thrust m g is added as feedforward so the controller only handles the difference.</p><h3>Why gains do not carry over</h3><p>The gains have different units (volts per radian, newtons per radian, newtons per metre) and the plants have different gains, delays and stability. Tuning is always done for a plant, which is why the analysis tools in Unit C matter: they predict a loop's behaviour from the plant's model.</p>"
     },
     {
       "id": "poles",
       "num": 9,
       "unit": "C",
       "title": "Poles and step response",
-      "status": "planned",
-      "phase": 3,
-      "summary": "Drag poles in the s-plane and the step response updates live."
+      "status": "ready",
+      "summary": "Drag a pair of poles (or two real poles, and an optional zero) around the s-plane and watch the step response change: the angle sets the overshoot, the distance from the imaginary axis sets how fast it settles.",
+      "challenge": "With a complex pair and no zero, place the poles so the step response overshoots by at most 5% and settles within 2% in at most 1 s.",
+      "theory": "<h3>Poles are the modes</h3><p>A linear system's response is a sum of terms e<sup>pt</sup>, one for each pole p (a root of the transfer function's denominator). Write p = −σ ± jω<sub>d</sub>: the real part sets the decay e<sup>−σt</sup>, the imaginary part the ringing frequency ω<sub>d</sub>. A pole right of the imaginary axis grows instead of decaying: unstable.</p><h3>Reading a pair</h3><p>For a pair, |p| = ω<sub>n</sub> and the angle from the negative real axis is cos<sup>−1</sup>ζ. So lines through the origin are lines of constant damping (constant overshoot), and vertical lines are lines of constant decay rate (settling time ≈ 4/σ).</p><p class='eq'>overshoot = 100 e<sup>−ζπ/√(1−ζ²)</sup> %, &nbsp; t<sub>s</sub> ≈ 4/σ</p><h3>A spec is a region</h3><p>“At most 5% overshoot and settled in 1 s” becomes “ζ ≥ 0.69 and σ ≥ 4”: a wedge cut off by a vertical line. The shaded region shows it. The settling formula is an estimate, so the check uses the measured response.</p><h3>Zeros</h3><p>A zero does not change the modes, but changes how much of each appears in the output. A zero close to the imaginary axis adds overshoot; one in the right half-plane makes the response start off in the wrong direction.</p>"
     },
     {
       "id": "root-locus",
       "num": 10,
       "unit": "C",
       "title": "Root locus",
-      "status": "planned",
-      "phase": 3,
-      "summary": "A gain slider moves the closed-loop poles along the locus."
+      "status": "ready",
+      "summary": "Close the loop with a gain K and follow the closed-loop poles as K rises: they start at the open-loop poles and head for the zeros or off to infinity, often across into the right half-plane.",
+      "challenge": "For 1 / (s (s+2)(s+5)), find the gain that puts the dominant pair of closed-loop poles on the ζ = 0.5 line (within 0.02).",
+      "theory": "<h3>Closing the loop moves the poles</h3><p>With proportional gain K around a plant G = N/D, the closed loop is K N / (D + K N), so the closed-loop poles are the roots of D(s) + K N(s) = 0. As K goes from 0 to infinity they trace the root locus.</p><h3>Rules you can see</h3><ul><li>The locus starts at the open-loop poles (K = 0) and ends at the zeros, or heads off to infinity along straight asymptotes.</li><li>On the real axis, the locus lies to the left of an odd number of poles and zeros.</li><li>Where it crosses the imaginary axis is the critical gain: the same number the Routh test gives (tab 5).</li></ul><h3>Designing with it</h3><p>Pick the point on the locus where the dominant poles meet your damping line, read off K. A zero (try the second plant) bends the locus left and lets you use more gain before it goes unstable: that is what a PD or lead controller adds.</p>"
     },
     {
       "id": "bode",
       "num": 11,
       "unit": "C",
       "title": "Bode and margins",
-      "status": "planned",
-      "phase": 3,
-      "summary": "Gain and phase margin, and how they predict a loop's ringing."
+      "status": "ready",
+      "summary": "Plot the loop gain L(jω) against frequency, read the gain and phase margins, and see how a delay eats phase margin. The margins predict how the closed loop will ring.",
+      "challenge": "For the motor speed loop with no delay, choose K for a phase margin of 45° (within 3°).",
+      "theory": "<h3>The loop at each frequency</h3><p>Feed a sine of frequency ω around the loop: it comes back scaled by |L(jω)| and shifted by ∠L(jω). If at some frequency it comes back the same size and exactly inverted (−180°), the negative feedback has become positive and the loop oscillates. That is the critical point.</p><h3>Margins: how far from that point</h3><p><b>Gain margin</b>: at the frequency where the phase is −180°, by what factor could the gain rise before |L| = 1? <b>Phase margin</b>: at the frequency where |L| = 1, how much more phase lag would make it −180°?</p><p>For the motor loop at K = 0.1, the gain margin is 12.3×: the loop goes unstable at K = 1.23, the Routh critical gain from tab 5 and the imaginary-axis crossing from tab 10.</p><h3>Phase margin and overshoot</h3><p>For loops that behave like a second-order pair, ζ ≈ PM/100: 45° of phase margin gives about 0.45 damping, around 20% overshoot. Common targets are 45° to 60°.</p><h3>Delay</h3><p>A delay T multiplies L by e<sup>−jωT</sup>: magnitude 1, phase −ωT. It leaves the gain crossover where it was and subtracts ω<sub>c</sub>T from the phase margin. This is why sampling (tab 7), with its average Ts/2 of delay, destabilizes loops.</p>"
     },
     {
       "id": "state-space",
       "num": 12,
       "unit": "C",
       "title": "State space",
-      "status": "planned",
-      "phase": 3,
-      "summary": "x′ = Ax + Bu, phase portraits, eigenvalues as poles."
+      "status": "ready",
+      "summary": "Write a system as x′ = Ax and see its eigenvalues as the poles, in a phase portrait. Then use feedback on the whole state to place all four poles of the cart-pole at once: it balances the pole and brings the cart home.",
+      "challenge": "In the state-feedback part, choose the closed-loop pole radius so the pendulum stays up, the cart is back within 1 cm of centre and the pole within 0.5° of upright from 4 s on, without the force ever reaching its 20 N limit.",
+      "theory": "<h3>State space</h3><p>Instead of one high-order equation, write a system as first-order equations for its state x (positions, speeds, currents):</p><p class='eq'>x′ = A x + B u, &nbsp; y = C x</p><p>The eigenvalues of A are exactly the poles of the transfer function. In two dimensions you can draw every trajectory at once: the phase portrait. Its shape (node, spiral, saddle, centre) is set by the eigenvalues.</p><h3>State feedback</h3><p>If every state is measured, u = −K x gives x′ = (A − B K) x. When the system is controllable (the matrix [B, AB, A²B, …] has full rank), K can put the closed-loop poles anywhere. Ackermann's formula computes it: K = [0 … 0 1] W<sub>c</sub><sup>−1</sup> φ(A), where φ is the desired characteristic polynomial.</p><h3>The cart-pole</h3><p>Linearized about upright, the cart-pole has poles at 0, 0, and ±λ (the fall rate from tab 8). Angle-only PID could stand the pole up but not stop the cart drifting, because it never looked at the cart. Feedback on all four states fixes both. Faster poles need bigger forces: the force limit is what stops you making the loop arbitrarily fast.</p><h3>Where this goes next</h3><p>Choosing K by weighing state errors against control effort instead of picking poles is LQR, and MPC (tab 13) adds limits explicitly.</p>"
     },
     {
       "id": "mpc",

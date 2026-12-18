@@ -12,14 +12,14 @@ It follows the same pattern as the other labs in this organization (digital-logi
 | 2 | A | First-order systems: RC circuit, DC motor speed, and a mystery box to measure | Ready |
 | 3 | A | Second-order systems: mass-spring-damper and series RLC, with poles and step-response measurements | Ready |
 | 4 | A | On-off control with hysteresis: a thermostat, a radiator that stores heat, and sensor noise | Ready |
-| 5 | B. PID | Proportional control | Phase 3 |
-| 6 | B | PI and PID | Phase 3 |
-| 7 | B | Discrete-time PID | Phase 3 |
-| 8 | B | Plant gallery | Phase 3 |
-| 9 | C. Analysis | Poles and step response | Phase 3 |
-| 10 | C | Root locus | Phase 3 |
-| 11 | C | Bode and margins | Phase 3 |
-| 12 | C | State space | Phase 3 |
+| 5 | B. PID | Proportional control of a DC motor's speed: steady error 1/(1 + K Kp), overshoot, and the Routh critical gain | Ready |
+| 6 | B | PI and PID position control against a load: what each term does, integral windup, derivative kick | Ready |
+| 7 | B | Discrete-time PID: a sampled PI loop rings, then goes unstable, as the sample time grows | Ready |
+| 8 | B | Plant gallery: PID on a motor, an inverted pendulum on a cart, and a drone's altitude | Ready |
+| 9 | C. Analysis | Poles and step response: drag poles (and a zero) around the s-plane and watch overshoot and settling follow | Ready |
+| 10 | C | Root locus: closed-loop poles as the gain rises, for two textbook loops and the tab 5 motor | Ready |
+| 11 | C | Bode and margins: gain and phase margins, and how a loop delay eats phase margin | Ready |
+| 12 | C | State space: phase portraits from eigenvalues, then pole placement that balances the cart-pole and brings it home | Ready |
 | 13 | D. Optimal and predictive | Basic MPC, closed loop | Phase 4 |
 | 14 | D | MPC challenge | Phase 4 |
 | 15 | E. Vehicles on a track | Cornering physics: one curve, speed, radius, grip and balance in; held the line, ran wide or spun out, against √(μgR) | Ready |
@@ -62,6 +62,8 @@ Passed challenges are ticked in the sidebar. The ticks are kept in the browser's
 
 Each plant is a set of differential equations in SI units (`engine/plants.js`), integrated with fixed-step fourth-order Runge-Kutta (`engine/sim.js`). The controller runs only at its own sample times and holds its output in between (a zero-order hold), as a microcontroller would. Sensor noise is Gaussian and seeded, so the same settings always give the same run. Experiments shared by a tab and its tests (cruise control, thermostat) live in `engine/scenarios.js`.
 
+Unit C's analysis tools are in `engine/linear.js`: polynomial roots (Durand-Kerner, polished by Newton's method), frequency response and Bode plots with an exact delay, gain and phase margins, closed loops, a first-order Padé delay, step responses of any proper transfer function (from its controllable canonical form), and small-matrix tools for eigenvalues and Ackermann pole placement. Tab 12 places poles on the cart-pole linearized about upright (`cartPoleLinear` in `engine/plants.js`) and then runs the gains on the full nonlinear model.
+
 The track car (`engine/vehicle.js`) is a dynamic bicycle model: forward and sideways speed, yaw rate and a 0.15 s steering lag, with Pacejka magic-formula tyres and a friction circle on each axle. `engine/track.js` builds tracks from straights and arcs, finds the nearest point on the centre line, and plans speed profiles; `engine/drive.js` has the steering controllers (pure pursuit, Stanley, and an expert driver with curvature feedforward), a speed controller with traction control, and the run loop.
 
 ## Tests
@@ -82,6 +84,7 @@ They compare the engine with closed-form answers, not with itself:
 - Second-order overshoot and peak time against their formulas for ζ from 0.1 to 0.9; under-, critically and over-damped RLC responses against the exact solution; rise and settling times of a first-order step against ln 9·τ and ln 50·τ.
 - The cruise car's steady speed on a long hill against its force balance; throttle jitter proportional to the gain; with the force limit on, no gain holds speed on a hill the engine cannot climb.
 - The thermostat's on and off times against the first-order formula; hysteresis stopping noise-driven chatter.
+- PID: P control's steady error 1/(1 + K Kp) on the full motor; the Routh critical gain and its oscillation frequency; sampled P control following its exact difference equation and going unstable where K Kp passes (1 + a)/(1 − a); sampled PI converging to the continuous loop's exact response as Ts → 0; integral action removing load error; anti-windup; derivative kick (and its size, set by the filter); the pendulum's fall rate; the drone's hover.
 - Tracks: both close exactly; curvature, nearest-point offsets and the speed profile's limits (including its peak speed, worked out by hand).
 - The car: the tyre's slope, peak and sliding force; steady cornering against the yaw-rate gain v / (L + K v²) for under-, over- and neutral-steer cars; sideways acceleration never above μg; the expert driver within 5% of √(μgR), and never past it in the curve; worn rear tyres spin, worn front tyres run wide.
 - Every challenge's passing range, so a model change cannot quietly make one impossible.
@@ -104,7 +107,7 @@ node scripts/build-site.mjs _site test && SITE_DIR=_site npm run test:browser
 
 If a browser test fails in CI, the HTML report is attached to the run as an artifact.
 
-**Reference checks.** `tests/reference/check.py` writes every linear plant (RC, DC motor, mass-spring-damper, series RLC, heated room) as state-space matrices from its physical parameters and solves it exactly with SciPy's matrix exponential; the nonlinear cars (cruise control, and the track car at steering hard enough to push the tyres past their peak) are written out again in Python and solved with SciPy's `solve_ivp` at tight tolerances. Each engine trajectory must match to 10<sup>−6</sup> of its range (they agree to about 10<sup>−10</sup>). It needs Python 3, NumPy and SciPy:
+**Reference checks.** `tests/reference/check.py` writes every linear plant (RC, DC motor speed, the full DC motor with its coil, load and sensor, mass-spring-damper, series RLC, heated room) as state-space matrices from its physical parameters and solves it exactly with SciPy's matrix exponential; the nonlinear plants (the cruise-control car, the cart-pole, the drone, and the track car at steering hard enough to push the tyres past their peak) are written out again in Python and solved with SciPy's `solve_ivp` at tight tolerances. Each engine trajectory must match to 10<sup>−6</sup> of its range (they agree to about 10<sup>−10</sup>). Unit C's tools are checked too: closed-loop poles against NumPy, Bode plots against `scipy.signal.freqs`, margins against crossings found independently, step responses against `scipy.signal.step`, and the cart-pole pole placement against `scipy.signal.place_poles`. It needs Python 3, NumPy and SciPy:
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r tests/reference/requirements.txt
@@ -116,10 +119,12 @@ python3 -m venv .venv && .venv/bin/pip install -r tests/reference/requirements.t
 ```
 index.html          tab shell
 topics.json         tab list, summaries, challenge text, theory notes
-engine/             pure JS: sim (RK4, sampled controller, noise), plants, metrics, scenarios,
+engine/             pure JS: sim (RK4, sampled controller, noise), plants, metrics, scenarios, pid,
+                    linear (roots, Bode, margins, step responses, pole placement),
                     track, vehicle (bicycle model, tyres), drive (steering, speed control, laps)
 ui/                 app.js (router, URL state), lab.js (name and repository), components, styles,
-                    drive-ui.js (number inputs, Run and replay, run history, track view)
+                    drive-ui.js (number inputs, Run and replay, run history, track view),
+                    splane.js (s-plane view with draggable poles)
 ui/tabs/<id>.js     one module per tab
 tests/              node:test unit tests for engine/
 tests/browser/      Playwright tests for every tab

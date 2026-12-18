@@ -87,7 +87,7 @@ export function simulate(plant, controller, { tEnd, dt, Ts = dt, limits = null, 
     const t = k * h;
     const y = plant.y(x);
     if (k % perSample === 0) {
-      yMeas = y + (noise ? noise * randn() : 0);
+      yMeas = noise ? y + noise * randn() : y; // a vector output (full-state feedback) passes through unchanged
       let next = controller(t, yMeas);
       if (limits) next = clamp(next, limits[0], limits[1]);
       if (k === 0 || next !== u) out.uChanges.push([t, next]);
