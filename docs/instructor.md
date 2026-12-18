@@ -126,9 +126,9 @@ The answer notes below are visible to anyone who opens the repository. If that m
 
 ## 12. State space
 
-**Goals:** a system as x' = Ax; eigenvalues as poles; the phase portrait (spiral, node, saddle, centre); controllability; full state feedback u = −Kx placing every pole at once with Ackermann's formula; a linear design tested on the nonlinear plant; actuator limits as the real bound on how fast poles can go.
+**Goals:** a system as x' = Ax; eigenvalues as poles; the phase portrait (spiral, node, saddle, center); controllability; full state feedback u = −Kx placing every pole at once with Ackermann's formula; a linear design tested on the nonlinear plant; actuator limits as the real bound on how fast poles can go.
 
-**In class:** in the portrait part, start from the default stable spiral, make d positive to get an unstable spiral, then flip the sign of b for a saddle. Relate each picture to the eigenvalues shown. Then the feedback part: the cart-pole from tab 8 starts 0.5 m off centre and 8° over. PID in tab 8 could hold the pole up but let the cart drift; state feedback brings both home. Raise the pole radius and watch the force peak grow.
+**In class:** in the portrait part, start from the default stable spiral, make d positive to get an unstable spiral, then flip the sign of b for a saddle. Relate each picture to the eigenvalues shown. Then the feedback part: the cart-pole from tab 8 starts 0.5 m off center and 8° over. PID in tab 8 could hold the pole up but let the cart drift; state feedback brings both home. Raise the pole radius and watch the force peak grow.
 
 **Challenge note:** radii from about 3.2 to 4.1 rad/s pass. Below that the cart is still more than 1 cm out at 4 s; from about 4.2 the force reaches its 20 N limit, and from about 5.4 the pole falls over. The default radius of 2 is too slow.
 
@@ -148,7 +148,7 @@ The answer notes below are visible to anyone who opens the repository. If that m
 
 **Goals:** a constraint only matters once it is inside the horizon; the horizon must cover the time to stop; soft constraints; constraint tightening (a safety margin) because constraints are only checked at the samples.
 
-**In class:** the default (N = 4, a 0.4 s horizon) accelerates towards the wall for half a second and only brakes when the wall enters its plans, by then too late: it hits the wall by 23 mm. Use the time slider to show the plans before 0.4 s never reaching the wall. The readout gives the full-force stop from 2 m/s: 0.575 s over 55 cm, so the horizon must be about 6 steps or more. With a long horizon and no margin it still touches, by a fraction of a millimetre: the plan aims to touch the wall exactly and checks only every 0.1 s. A few millimetres of margin fix it.
+**In class:** the default (N = 4, a 0.4 s horizon) accelerates toward the wall for half a second and only brakes when the wall enters its plans, by then too late: it hits the wall by 23 mm. Use the time slider to show the plans before 0.4 s never reaching the wall. The readout gives the full-force stop from 2 m/s: 0.575 s over 55 cm, so the horizon must be about 6 steps or more. With a long horizon and no margin it still touches, by a fraction of a millimeter: the plan aims to touch the wall exactly and checks only every 0.1 s. A few millimeters of margin fix it.
 
 **Challenge note:** passing settings need all three: a margin from about 2 mm up to just under 2 cm (2 cm and more parks outside the 2 cm zone); N of at least 5 with R = 0.01, 6 with R = 0.003, 7 with R = 0.001, or 8 with R = 0.0001; and R of about 0.01 or less (0.03 parks too late). For example N = 10, R = 0.001, margin 0.5 cm comes within 4 mm of the wall and is parked 5 mm from it from 1.2 s.
 
@@ -156,15 +156,15 @@ The answer notes below are visible to anyone who opens the repository. If that m
 
 ## 15. Cornering physics
 
-**Goals:** why a curve has a speed limit, √(μgR); friction coefficients of real surfaces; slip angle and the tyre's peak; understeer and oversteer; reading a simulation against a formula.
+**Goals:** why a curve has a speed limit, √(μgR); friction coefficients of real surfaces; slip angle and the tire's peak; understeer and oversteer; reading a simulation against a formula.
 
-**In class:** start wet (μ = 0.6), 50 m curve. Run 50, 60 and 70 km/h and compare each with the textbook 62 km/h. Then set 60 km/h with rear tyres at 80%: it spins. Put the rear back to 100% and the front to 80%: it runs wide. Point at the grip-used plot each time: whichever axle reaches 100% first decides how the car fails.
+**In class:** start wet (μ = 0.6), 50 m curve. Run 50, 60 and 70 km/h and compare each with the textbook 62 km/h. Then set 60 km/h with rear tires at 80%: it spins. Put the rear back to 100% and the front to 80%: it runs wide. Point at the grip-used plot each time: whichever axle reaches 100% first decides how the car fails.
 
-**Challenge note:** with wet road, a 50 m curve, 55% front and new tyres, the car holds up to 62 km/h and spins at 63; any holding run at 61 km/h or more passes. The formula gives 61.8 km/h. The run history makes the search visible: a good answer brackets the limit (a hold at 62, a failure at 63).
+**Challenge note:** with wet road, a 50 m curve, 55% front and new tires, the car holds up to 62 km/h and spins at 63; any holding run at 61 km/h or more passes. The formula gives 61.8 km/h. The run history makes the search visible: a good answer brackets the limit (a hold at 62, a failure at 63).
 
-**Why the simulation matches the formula so closely:** the expert driver steers with curvature feedforward and traction control stops the engine spending rear grip, so the limit is the tyres'. Without weight transfer (the model has none), front and rear reach their limits at the same sideways acceleration on equal tyres; weight balance changes how much steering the curve needs below the limit (the understeer gradient shown under the inputs), not where the limit is. That is a deliberate simplification, listed on the About page.
+**Why the simulation matches the formula so closely:** the expert driver steers with curvature feedforward and traction control stops the engine spending rear grip, so the limit is the tires'. Without weight transfer (the model has none), front and rear reach their limits at the same sideways acceleration on equal tires; weight balance changes how much steering the curve needs below the limit (the understeer gradient shown under the inputs), not where the limit is. That is a deliberate simplification, listed on the About page.
 
-**Variations:** predict the limit on ice for a 30 m curve before running it; find how worn the rear tyres can be before the car spins at 55 km/h; double the radius and check the √2 rule.
+**Variations:** predict the limit on ice for a 30 m curve before running it; find how worn the rear tires can be before the car spins at 55 km/h; double the radius and check the √2 rule.
 
 ## 16. Steering around a lap
 
@@ -180,7 +180,7 @@ The answer notes below are visible to anyone who opens the repository. If that m
 
 **Goals:** speed limits from curvature; braking distance from v² = v₀² − 2bd; the forward-backward sweep used in vehicle and robot motion planning; trading margin for time.
 
-**In class:** run the defaults (60% of the grip, 0.4 g braking): clean but slow. Raise the grip to 100%: much faster. Go to 130%: the car leaves the road or spins. Compare the planned and actual speed plots: where the car cannot follow the plan, the tyres or the engine are at their limit.
+**In class:** run the defaults (60% of the grip, 0.4 g braking): clean but slow. Raise the grip to 100%: much faster. Go to 130%: the car leaves the road or spins. Compare the planned and actual speed plots: where the car cannot follow the plan, the tires or the engine are at their limit.
 
 **Challenge note:** a clean lap under 39 s on the dry Club circuit (accelerating at 0.3 g, top speed 120 km/h) needs 90% of the grip with braking of 0.8 g or more (38.5–38.8 s), 95% with 0.5 g or more (38.1–38.7 s), or 100% with 0.4 g or more (37.8–38.6 s). 105% passes only with gentle braking (0.3–0.5 g, 38.2–38.8 s) and spins with harder braking; 110% or more spins. The best constant speed that stays on the road is 48 km/h, a 54.3 s lap (49 km/h runs off): planning the speed is worth about 16 s, nearly a third of the lap, a point worth making explicitly.
 

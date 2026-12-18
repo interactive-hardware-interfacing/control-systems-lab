@@ -21,8 +21,8 @@ const HOW = {
   'state-space': 'Eigenvalues are the roots of the characteristic polynomial (Faddeev\u2013LeVerrier). Gains come from Ackermann\u2019s formula on the cart-pole linearized about upright; the run is the nonlinear cart-pole, with the controller every 2 ms and the force clamped to \u00b120 N.',
   mpc: 'The cart is m v\u2032 = F \u2212 b v, discretized exactly over each 0.1 s sample. Every sample the controller solves a quadratic program over the N planned forces (interior point, Mehrotra predictor-corrector) with |F| \u2264 the limit and, if set, a soft position limit; the first force is held for the sample. The real cart is integrated with RK4 in 10 ms steps, with no noise.',
   'mpc-challenge': 'The same controller and cart. The aim point and the soft position limit are both the wall minus the safety margin. A plan is checked only at the sample instants; the run measures the cart every 10 ms.',
-  cornering: 'A dynamic bicycle model (sideways and forward speed, yaw rate, a 0.15 s steering lag) with Pacejka magic-formula tyres and a friction circle, integrated with RK4 in 5 ms steps. Loads are static: no weight transfer or suspension. The driver steers with curvature feedforward plus Stanley feedback every 20 ms; traction control limits the engine force to the grip the rear tyres have spare. The run stops if the car is 4 m off the road or turned 45\u00b0 to its path.',
-  lap: 'The same car and integrator. Pure pursuit and Stanley run every 20 ms on the measured position (no sensor noise); a speed controller holds the set speed. Line error is measured from the centre of the car to the nearest point of the centre line.',
+  cornering: 'A dynamic bicycle model (sideways and forward speed, yaw rate, a 0.15 s steering lag) with Pacejka magic-formula tires and a friction circle, integrated with RK4 in 5 ms steps. Loads are static: no weight transfer or suspension. The driver steers with curvature feedforward plus Stanley feedback every 20 ms; traction control limits the engine force to the grip the rear tires have spare. The run stops if the car is 4 m off the road or turned 45\u00b0 to its path.',
+  lap: 'The same car and integrator. Pure pursuit and Stanley run every 20 ms on the measured position (no sensor noise); a speed controller holds the set speed. Line error is measured from the center of the car to the nearest point of the center line.',
   planning: 'The speed plan comes from the track\u2019s curvature by a backward sweep (braking) and a forward sweep (accelerating), over two laps so the end of the lap brakes for the start. The car follows it 0.6 s ahead with the speed controller, and the expert driver from tab 15 steers.',
   'on-off': 'Two heat stores (room and radiator) integrated with RK4 in 1 s steps over four hours. The thermostat reads the sensor every 10 s; with noise on, each reading gets Gaussian noise (seeded, so the same settings always give the same run). Figures exclude the first hour, while the room warms up.',
 };
@@ -32,7 +32,7 @@ const GENERAL = [
     id: 'conventions', title: 'Conventions used throughout',
     items: [
       'SI units inside the simulation; plots use everyday units where they read better (km/h, rpm, hours).',
-      'Plot colours are the Okabe\u2013Ito palette, chosen to stay distinct with the common forms of colour blindness; lines also differ by dash pattern.',
+      'Plot colors are the Okabe\u2013Ito palette, chosen to stay distinct with the common forms of color blindness; lines also differ by dash pattern.',
       'Parameters are round, illustrative numbers, not those of any particular car, motor or building.',
       'Every setting is kept in the page\u2019s link, so a copied link reopens exactly that setup. A \u2713 in the sidebar marks a challenge passed in this browser. Ticks are kept only in this browser\u2019s storage, and a link that already holds the answer does not earn one. They are a self-check, not proof of work: anyone can edit their own browser storage.',
     ],
@@ -73,7 +73,7 @@ export function renderAbout(topics, go) {
     nav.append(h('div', { class: 'about-nav-group' }, h('span', { class: 'about-nav-label' }, unit.title), ts.map(t => h('a', { href: `#about-${t.id}`, onclick: e => { e.preventDefault(); document.getElementById(`about-${t.id}`)?.scrollIntoView(); } }, `${t.num}. ${t.title}`))));
   }
   nav.append(h('div', { class: 'about-nav-group' }, h('span', { class: 'about-nav-label' }, 'Also'),
-    [...GENERAL, { id: 'source', title: 'Source and licence' }].map(sec => h('a', { href: `#about-${sec.id}`, onclick: e => { e.preventDefault(); document.getElementById(`about-${sec.id}`)?.scrollIntoView(); } }, sec.title))));
+    [...GENERAL, { id: 'source', title: 'Source and license' }].map(sec => h('a', { href: `#about-${sec.id}`, onclick: e => { e.preventDefault(); document.getElementById(`about-${sec.id}`)?.scrollIntoView(); } }, sec.title))));
   page.append(nav);
 
   for (const unit of topics.units) {
@@ -87,7 +87,7 @@ export function renderAbout(topics, go) {
   }
   for (const sec of GENERAL) page.append(h('h2', { id: `about-${sec.id}` }, sec.title), h('ul', null, sec.items.map(x => h('li', null, x))));
   page.append(
-    h('h2', { id: 'about-source' }, 'Source and licence'),
+    h('h2', { id: 'about-source' }, 'Source and license'),
     h('p', null, 'Plain HTML and JavaScript modules with no build step and no libraries or fonts fetched from elsewhere, licensed GPL-2.0, at ',
       h('a', { href: REPO, class: 'link', target: '_blank', rel: 'noopener' }, REPO.replace('https://', '')), '.'),
     h('p', null, 'Something wrong or unclear? Press Report at the top and choose what kind of problem it is (a typo, something broken, a result that looks wrong, a challenge that will not pass, or an idea). The GitHub form opens with the tab and this page\u2019s link filled in, so the exact setup can be reproduced. You can also ', h('a', { href: `${REPO}/issues`, class: 'link', target: '_blank', rel: 'noopener' }, 'browse the open issues'), '.'));

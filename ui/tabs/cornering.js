@@ -82,8 +82,8 @@ export default {
           segmented([['dry', 'dry 1.0'], ['wet', 'wet 0.6'], ['snow', 'snow 0.3'], ['ice', 'ice 0.1']], st.surface, v => api.set({ surface: v }), 'co-surface'))),
       h('div', { class: 'inputs', style: { marginTop: '10px' } },
         field('front', 'Weight on front axle', '%', 40, 65, 1),
-        field('gripF', 'Front tyre grip', '% of new', 50, 100, 1),
-        field('gripR', 'Rear tyre grip', '% of new', 50, 100, 1),
+        field('gripF', 'Front tire grip', '% of new', 50, 100, 1),
+        field('gripR', 'Rear tire grip', '% of new', 50, 100, 1),
         h('button', { class: 'btn primary', 'data-key': 'co-run', onclick: runIt }, 'Run')),
       h('p', { class: 'hint' }, `Textbook limit for this curve: \u221a(\u03bc g R) = \u221a(${mu} \u00d7 9.81 \u00d7 ${st.radius}) = ${fmt(formula)} km/h. This car ${balance} (understeer gradient ${fmt(Kus, 2)}\u00b0 per g). The driver steers like an expert and holds the speed with traction control.`),
       st.ran && JSON.stringify(st.ran) !== JSON.stringify(now) ? h('p', { class: 'stale' }, 'The numbers have changed since the last run: press Run to try them.') : null);
@@ -129,25 +129,25 @@ export default {
             hlines: [{ y: muRan, label: 'grip limit \u03bc', color: 'var(--bad)' }], vlines: curveLines, aria: 'Sideways acceleration against distance',
           }),
           linePlot([
-            { pts: dist.map((s, i) => [s, Math.min(1.05, run.rec.useF[i]) * 100]), color: 'var(--s1)', label: 'front tyres' },
-            { pts: dist.map((s, i) => [s, Math.min(1.05, run.rec.useR[i]) * 100]), color: 'var(--s2)', label: 'rear tyres', dash: '6 4' },
+            { pts: dist.map((s, i) => [s, Math.min(1.05, run.rec.useF[i]) * 100]), color: 'var(--s1)', label: 'front tires' },
+            { pts: dist.map((s, i) => [s, Math.min(1.05, run.rec.useR[i]) * 100]), color: 'var(--s2)', label: 'rear tires', dash: '6 4' },
           ], {
             id: 'co-use', x: [0, xMax], y: [0, 110], height: 190, xLabel: 'distance (m)', yLabel: 'grip used (%)',
-            hlines: [{ y: 100, label: 'limit', color: 'var(--bad)' }], vlines: curveLines, aria: 'Tyre grip used against distance',
+            hlines: [{ y: 100, label: 'limit', color: 'var(--bad)' }], vlines: curveLines, aria: 'Tire grip used against distance',
           }),
-          h('p', { class: 'hint' }, 'Grip used is the tyres\u2019 force as a share of the most they can give. At 100% they slide: front first and the car runs wide (understeer); rear first and it spins (oversteer).')));
+          h('p', { class: 'hint' }, 'Grip used is the tires\u2019 force as a share of the most they can give. At 100% they slide: front first and the car runs wide (understeer); rear first and it spins (oversteer).')));
     }
     parts.push(h('div', { class: 'panel' }, h('h2', null, 'Your runs'),
       historyTable(st.history, [
         ['km/h', r => String(r.speed)], ['radius', r => `${r.radius} m`], ['road', r => r.surface], ['front', r => `${r.front}%`],
-        ['tyres F/R', r => `${r.gripF}/${r.gripR}%`], ['result', r => (WORDS[r.outcome] || ['?'])[0]], ['slowest', r => `${fmt(r.minV)} km/h`], ['peak', r => `${fmt(r.peakG, 2)} g`],
+        ['tires F/R', r => `${r.gripF}/${r.gripR}%`], ['result', r => (WORDS[r.outcome] || ['?'])[0]], ['slowest', r => `${fmt(r.minV)} km/h`], ['peak', r => `${fmt(r.peakG, 2)} g`],
       ], { mark: (r, i) => i === 0 })));
     root.append(...parts);
   },
 
   check(st) {
     const runs = st.history.filter(r => INPUTS.every(k => k === 'speed' || r[k] === CHALLENGE[k]));
-    if (!runs.length) return { pass: false, msg: 'Set wet road, a 50 m curve, 55% on the front and new tyres (100/100), then run some speeds.' };
+    if (!runs.length) return { pass: false, msg: 'Set wet road, a 50 m curve, 55% on the front and new tires (100/100), then run some speeds.' };
     const lim = challengeLimit();
     // the fastest listed hold that really holds when run again (a link's history could be made up)
     const holds = runs.filter(r => r.outcome === 'holds').sort((a, b) => b.speed - a.speed);

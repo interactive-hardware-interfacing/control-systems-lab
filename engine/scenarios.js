@@ -93,7 +93,7 @@ export const ROOM = {
 };
 
 /**
- * Run an on/off thermostat with a hysteresis band of width `band` (deg C) centred on the setpoint:
+ * Run an on/off thermostat with a hysteresis band of width `band` (deg C) centered on the setpoint:
  * the heater turns on below setpoint - band/2 and off above setpoint + band/2, and otherwise keeps
  * its last state. Starts with the room and the radiator at 19 deg C.
  */
@@ -220,7 +220,7 @@ export const GALLERY = {
  * Run PID on one of the gallery plants. gains: { Kp, Ki, Kd } in each plant's own units:
  *   motor:    volts per radian of angle error (a 90 degree step, load torque at 0.8 s)
  *   pendulum: newtons of cart force per radian of lean (starting 8 degrees from upright, aiming for 0)
- *   drone:    newtons of thrust per metre of height error, on top of the hover thrust m g (1 m to 5 m)
+ *   drone:    newtons of thrust per meter of height error, on top of the hover thrust m g (1 m to 5 m)
  * Returns the simulation with `out` (the plotted output, in the plant's display unit) and `ref`.
  */
 export function galleryRun(plantId, { Kp, Ki, Kd }, { Ts = 0.002 } = {}) {

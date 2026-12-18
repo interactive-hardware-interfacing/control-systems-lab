@@ -6,7 +6,7 @@ import { buildTrack, project, pointAhead, speedProfile, nearestIndex, track as n
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** Curvature of the centreline at arc length s (clamped on open tracks, wrapped on laps). */
+/** Curvature of the centerline at arc length s (clamped on open tracks, wrapped on laps). */
 function curvatureAt(tr, s) {
   return tr.pts[nearestIndex(tr, s)].kappa;
 }
@@ -21,11 +21,11 @@ export function cornerTrack(R, angle = 180, { runup = 120, exit = 120, width = 7
 
 /**
  * Steering controllers. Each returns the commanded front-wheel angle (rad) from the car's state.
- *   pursuit: aim the car at a point `lookahead` metres further along the centreline (pure pursuit:
+ *   pursuit: aim the car at a point `lookahead` meters further along the centerline (pure pursuit:
  *            delta = atan(2 L sin(alpha) / d), where alpha is the angle to that point seen from the rear
  *            axle and d its distance).
  *   stanley: point the front wheels along the track, plus a correction for the front axle's distance
- *            e from the centreline: delta = heading error - atan(k e / (v + 1)).
+ *            e from the centerline: delta = heading error - atan(k e / (v + 1)).
  *   expert : Stanley plus curvature feedforward, the steering a curve of curvature kappa needs at speed v:
  *            delta_ff = L kappa + K_us v^2 kappa (understeer gradient), taken slightly ahead to cover the
  *            steering lag. The cornering tab's driver.
@@ -78,7 +78,7 @@ export function drive({ track: trk, car: carOpts = {}, steer, speed, Ts = 0.02, 
   let x = [tr.pts[0].x, tr.pts[0].y, tr.pts[0].heading, v0, 0, 0, 0];
   const perSample = Math.max(1, Math.round(Ts / dt)), h = Ts / perSample;
   const kv = 1.5; // 1/s: speed loop gain (force = m kv (vRef - v)), about a 0.7 s time constant
-  const halfFree = tr.width / 2 - 0.9; // the car is 1.8 m wide: off track once its centre is this far out
+  const halfFree = tr.width / 2 - 0.9; // the car is 1.8 m wide: off track once its center is this far out
   const rec = { t: [], X: [], Y: [], psi: [], v: [], e: [], s: [], delta: [], Fx: [], ay: [], beta: [], useF: [], useR: [], vRef: [] };
   let hint = 0, progress = 0, lastS = 0, outcome = 'finished';
   let u = [0, 0];
@@ -95,7 +95,7 @@ export function drive({ track: trk, car: carOpts = {}, steer, speed, Ts = 0.02, 
       const vRef = profile ? Math.min(vRefAt(p.s), vRefAt(p.s + Math.max(x[3], 0) * 0.6)) : speed.v;
       const delta = Math.max(-car.maxSteer, Math.min(car.maxSteer, steerOf(x)));
       let Fx = Math.max(-car.maxBrake, Math.min(car.maxDrive, car.m * kv * (vRef - x[3])));
-      // Traction control: drive force may only use the rear tyres' grip that cornering leaves spare
+      // Traction control: drive force may only use the rear tires' grip that cornering leaves spare
       // (90% of it), so pressing on in a curve slows the car rather than spinning it.
       if (Fx > 0) {
         const side = model.forces(x, [delta, 0]);

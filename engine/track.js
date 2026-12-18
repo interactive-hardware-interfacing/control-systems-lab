@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Race tracks: a centreline built from straights and circular arcs, sampled every `ds` metres.
-// Also: finding the nearest point on the centreline, and planning a speed profile from curvature.
+// Race tracks: a centerline built from straights and circular arcs, sampled every `ds` meters.
+// Also: finding the nearest point on the centerline, and planning a speed profile from curvature.
 
 /**
  * Build a track from segments: { straight: length } or { arc: radius, angle: degrees } (positive
@@ -62,9 +62,9 @@ export function track(id) {
 }
 
 /**
- * Nearest centreline point to (x, y), searching a window around index `hint` (pass the last answer;
- * the car moves a few metres between calls). Returns { i, e, s, heading, kappa }, where e is the signed
- * distance from the centreline (positive to the left of the direction of travel).
+ * Nearest centerline point to (x, y), searching a window around index `hint` (pass the last answer;
+ * the car moves a few meters between calls). Returns { i, e, s, heading, kappa }, where e is the signed
+ * distance from the centerline (positive to the left of the direction of travel).
  */
 export function project(tr, x, y, hint = 0, window = 120) {
   const n = tr.pts.length;
@@ -86,7 +86,7 @@ export function project(tr, x, y, hint = 0, window = 120) {
 }
 
 /**
- * The index of the centreline point at or just before arc length s (0 <= s <= length). The points are
+ * The index of the centerline point at or just before arc length s (0 <= s <= length). The points are
  * not evenly spaced: each segment is split into whole steps of about ds, so the spacing differs a
  * little from segment to segment, and s / ds drifts from the index along a lap. Binary search instead.
  */
@@ -103,14 +103,14 @@ export function wrapS(tr, s) {
   return tr.closed ? (((s % tr.length) + tr.length) % tr.length) : Math.min(tr.length, Math.max(0, s));
 }
 
-/** The index of the centreline point nearest arc length s. */
+/** The index of the centerline point nearest arc length s. */
 export function nearestIndex(tr, s) {
   const t = wrapS(tr, s), i = indexAt(tr, t), n = tr.pts.length;
   const nextS = i + 1 < n ? tr.pts[i + 1].s : tr.length;
   return t - tr.pts[i].s <= nextS - t ? i : (i + 1) % n;
 }
 
-/** The centreline point a distance `ahead` further along from arc length s (wrapping round the lap). */
+/** The centerline point a distance `ahead` further along from arc length s (wrapping round the lap). */
 export function pointAhead(tr, s, ahead) {
   const target = wrapS(tr, s + ahead);
   const n = tr.pts.length, i = indexAt(tr, target);

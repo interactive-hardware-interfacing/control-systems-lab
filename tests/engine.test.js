@@ -150,8 +150,8 @@ test('cruise: with the force limit on, no gain can hold speed on a hill the engi
 // ---------- thermostat ----------
 
 test('thermostat without a radiator: on and off times match the first-order formula', () => {
-  // A relay with band [lo, hi] on a first-order room: heating towards Tmax = Tout + P Rw takes
-  // tau ln((Tmax - lo) / (Tmax - hi)); cooling towards Tout takes tau ln((hi - Tout) / (lo - Tout)).
+  // A relay with band [lo, hi] on a first-order room: heating toward Tmax = Tout + P Rw takes
+  // tau ln((Tmax - lo) / (Tmax - hi)); cooling toward Tout takes tau ln((hi - Tout) / (lo - Tout)).
   const R = S.ROOM, band = 1;
   // Sampled every second here, so the thermostat sees each threshold crossing almost at once.
   const sim = S.thermostat({ band, radiator: false, hours: 12, Ts: 1 });

@@ -54,8 +54,8 @@ export default {
         st.ctrl === 'pursuit' ? field('lookahead', 'Lookahead distance', 'm', 0.5, 40, 0.5) : field('gain', 'Gain k', '1/s', 0.1, 30, 0.1),
         h('button', { class: 'btn primary', 'data-key': 'lp-run', onclick: runIt }, 'Run')),
       h('p', { class: 'hint' }, st.ctrl === 'pursuit'
-        ? 'Pure pursuit aims the car at a point this far ahead on the centre line. Short: it reacts fast but can weave. Long: smooth, but it cuts the inside of corners.'
-        : 'Stanley points the front wheels along the track and adds a correction for the distance from the centre line: steer = heading error \u2212 atan(k \u00d7 error / speed). High k reacts hard; too high and it oscillates.'),
+        ? 'Pure pursuit aims the car at a point this far ahead on the center line. Short: it reacts fast but can weave. Long: smooth, but it cuts the inside of corners.'
+        : 'Stanley points the front wheels along the track and adds a correction for the distance from the center line: steer = heading error \u2212 atan(k \u00d7 error / speed). High k reacts hard; too high and it oscillates.'),
       st.ran && JSON.stringify(st.ran) !== JSON.stringify(now) ? h('p', { class: 'stale' }, 'The numbers have changed since the last run: press Run to try them.') : null)];
 
     if (st.ran) {
@@ -87,7 +87,7 @@ export default {
             ]))),
         h('div', { class: 'panel' },
           h('h2', null, 'Around the lap'),
-          linePlot([{ pts: r.s.map((s, i) => [s, r.e[i]]), color: 'var(--s1)', label: 'distance from centre line (left +)' }], {
+          linePlot([{ pts: r.s.map((s, i) => [s, r.e[i]]), color: 'var(--s1)', label: 'distance from center line (left +)' }], {
             id: 'lp-e', x: [0, xMax], y: [-Math.max(3.5, sm.worst * 1.1), Math.max(3.5, sm.worst * 1.1)], height: 210, xLabel: 'distance along the track (m)', yLabel: 'm',
             bands: [{ y0: -run.halfFree, y1: run.halfFree, color: 'var(--s3)' }], vlines: cursor, aria: 'Line error around the lap',
           }),

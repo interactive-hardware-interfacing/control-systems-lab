@@ -3,8 +3,8 @@
 
   python3 tests/reference/check.py
 
-The track car (a dynamic bicycle model with magic-formula tyres) is written out again here from its
-documented equations and solved with solve_ivp, at hard steering that takes the tyres past their peak.
+The track car (a dynamic bicycle model with magic-formula tires) is written out again here from its
+documented equations and solved with solve_ivp, at hard steering that takes the tires past their peak.
 Linear plants (RC, DC motor speed, mass-spring-damper, series RLC, the heated room) are written
 here as state-space matrices from their physical parameters and solved exactly with the matrix
 exponential (scipy.linalg.expm): for a constant input u,
@@ -105,7 +105,7 @@ def bicycle_rhs(p):
     muF, muR = p["mu"] * p["frontGrip"], p["mu"] * p["rearGrip"]
     Cf, Cr, tau = p["Cf"], p["Cr"], p["tauSteer"]
 
-    def tyre(C, alpha, Fmax):
+    def tire(C, alpha, Fmax):
         if Fmax <= 0:
             return 0.0
         B = C / (SHAPE * Fmax)
@@ -122,7 +122,7 @@ def bicycle_rhs(p):
         capR = math.sqrt(max(0.0, (muR * Fzr) ** 2 - FxR ** 2))
         fxF = math.copysign(min(abs(FxF), muF * Fzf), FxF)
         fxR = math.copysign(min(abs(FxR), muR * Fzr), FxR)
-        Fyf, Fyr = tyre(Cf, aF, capF), tyre(Cr, aR, capR)
+        Fyf, Fyr = tire(Cf, aF, capF), tire(Cr, aR, capR)
         drag = 0.5 * p["rho"] * p["CdA"] * vx * abs(vx)
         Fxb = fxF * math.cos(d) - Fyf * math.sin(d) + fxR - drag
         Fyb = fxF * math.sin(d) + Fyf * math.cos(d) + Fyr

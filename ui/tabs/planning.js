@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Tab 17: speed planning. Brake before each curve so the car arrives at a speed the tyres can hold,
+// Tab 17: speed planning. Brake before each curve so the car arrives at a speed the tires can hold,
 // then accelerate out. The steering is done by the expert driver, so only the speed plan matters.
 import { h } from '../dom.js';
 import { segmented, readout, linePlot, fmt } from '../components.js';
@@ -57,7 +57,7 @@ export default {
         field('accel', 'Accelerating', 'g', 0.05, 0.6, 0.05),
         field('top', 'Top speed', 'km/h', 20, 200, 1),
         h('button', { class: 'btn primary', 'data-key': 'pl-run', onclick: runIt }, 'Run')),
-      h('p', { class: 'hint' }, `The plan: in each curve of radius R, no faster than \u221a(a R), where a = ${st.grip}% of ${mu} g = ${fmt((st.grip / 100) * mu, 3)} g. Then work backwards from every curve so the car slows at the braking rate in time, and forwards so it speeds up no faster than the accelerating rate. The engine gives at most about 0.4 g, and the tyres cannot brake harder than ${mu} g.`),
+      h('p', { class: 'hint' }, `The plan: in each curve of radius R, no faster than \u221a(a R), where a = ${st.grip}% of ${mu} g = ${fmt((st.grip / 100) * mu, 3)} g. Then work backward from every curve so the car slows at the braking rate in time, and forward so it speeds up no faster than the accelerating rate. The engine gives at most about 0.4 g, and the tires cannot brake harder than ${mu} g.`),
       st.ran && JSON.stringify(st.ran) !== JSON.stringify(now) ? h('p', { class: 'stale' }, 'The numbers have changed since the last run: press Run to try them.') : null)];
 
     if (st.ran) {
@@ -104,7 +104,7 @@ export default {
             id: 'pl-g', x: [0, xMax], y: [-Math.max(1.1, st.ran.brake * 1.1), 1.2], height: 210, xLabel: 'distance along the track (m)', yLabel: 'g',
             hlines: [{ y: muRan, label: 'grip', color: 'var(--bad)' }, { y: -muRan, color: 'var(--bad)' }], vlines: cursor, aria: 'Sideways and forward acceleration around the lap',
           }),
-          h('p', { class: 'hint' }, 'The dashed line is the plan; the solid line is what the car did. Where the solid line drops below the plan, the tyres or the engine could not keep up.')));
+          h('p', { class: 'hint' }, 'The dashed line is the plan; the solid line is what the car did. Where the solid line drops below the plan, the tires or the engine could not keep up.')));
     }
     parts.push(h('div', { class: 'panel' }, h('h2', null, 'Your runs'),
       historyTable(st.history, [

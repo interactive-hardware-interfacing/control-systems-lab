@@ -42,7 +42,7 @@ for (const p of [{ R: 5, L: 0.1, C: 1e-4 }, { R: 60, L: 0.1, C: 1e-4 }, { R: 200
 }
 {
   // the track car, open loop: a steering command and engine or brake force held fixed, from 20 m/s.
-  // Hard enough steering to push the tyres past their peak, so the nonlinear part is exercised.
+  // Hard enough steering to push the tires past their peak, so the nonlinear part is exercised.
   for (const [steer, Fx, carOpts] of [[0.03, 800, { mu: 1 }], [0.12, 0, { mu: 0.6, frontShare: 0.45 }], [0.04, -3000, { mu: 0.8, rearGrip: 0.85 }]]) {
     const car = { ...CAR, ...carOpts };
     const m = bicycle(car);

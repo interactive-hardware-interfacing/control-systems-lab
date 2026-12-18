@@ -62,7 +62,7 @@ export function seriesRLC({ R, L, C, v0 = 0, i0 = 0 }) {
 // ---------- Car on a road (cruise control) ----------
 
 /**
- * Road grade (rise over run) at position s, in metres: flat, a smooth ramp up to `grade`, a long
+ * Road grade (rise over run) at position s, in meters: flat, a smooth ramp up to `grade`, a long
  * climb, a ramp back down, then flat again.
  */
 export function roadGrade(s, { grade, start = 200, ramp = 50, length = 1200 }) {

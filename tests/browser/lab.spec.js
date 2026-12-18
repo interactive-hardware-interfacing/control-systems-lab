@@ -188,7 +188,7 @@ test('11 Bode: margins agree with tab 5, and K of about 0.32 gives 45 degrees', 
   await expect(msg(page)).toContainText('no delay');
 });
 
-test('12 state space: the portrait names the behaviour; state feedback must be neither too slow nor too fast', async ({ page }) => {
+test('12 state space: the portrait names the behavior; state feedback must be neither too slow nor too fast', async ({ page }) => {
   await open(page, 'state-space');
   await expect(page.locator('#tabBody')).toContainText('stable spiral');
   await setNum(page, 'ss-d', 0.5);
@@ -258,7 +258,7 @@ test('15 cornering: too fast fails, the limit passes, and runs are listed', asyn
   await passed(page);
 });
 
-test('15 cornering: worn rear tyres spin, worn front tyres run wide', async ({ page }) => {
+test('15 cornering: worn rear tires spin, worn front tires run wide', async ({ page }) => {
   await open(page, 'cornering');
   await fillNum(page, 'co-speed', 60);
   await fillNum(page, 'co-gripR', 80);

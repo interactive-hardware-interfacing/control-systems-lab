@@ -13,7 +13,7 @@ export function planAt(run, t) {
 }
 
 /**
- * Top view of the track from x0 to x1 metres: the cart at time t, the plan made then (faint copies of
+ * Top view of the track from x0 to x1 meters: the cart at time t, the plan made then (faint copies of
  * the cart at each planned position), the target flag and, if given, a wall.
  */
 export function trackView(run, t, { x0 = -0.2, x1 = 2.3, target, wall = null, aim = null }) {
@@ -42,7 +42,7 @@ export function trackView(run, t, { x0 = -0.2, x1 = 2.3, target, wall = null, ai
     s('text', { x: L, y: 16 }, `t = ${t.toFixed(1)} s, speed ${fmt(sampleAt(run.t, run.vel, t))} m/s`));
 }
 
-/** Position and force against time, with the plan made at time t drawn dashed from t onwards. */
+/** Position and force against time, with the plan made at time t drawn dashed from t onward. */
 export function mpcPlots(run, t, { target, wall = null, limitLabel = 'limit', Fmax, tEnd, id, yMax }) {
   const plan = planAt(run, t);
   const Ts = run.horizon / plan.U.length;

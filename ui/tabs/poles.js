@@ -97,7 +97,7 @@ export default {
     const info = stepInfo(r.t, r.y, { y0: 0, yf: 1 });
     const osOk = info.overshoot <= SPEC.os, stOk = info.settling !== null && info.settling <= SPEC.settle;
     if (osOk && stOk) return { pass: true, msg: `${fmt(info.overshoot)}% overshoot, settled in ${fmt(info.settling)} s. Damping (the angle) sets the overshoot; distance left of the axis sets the settling time.` };
-    if (!osOk) return { pass: false, msg: `${fmt(info.overshoot)}% overshoot: turn the poles towards the real axis (more damping).` };
+    if (!osOk) return { pass: false, msg: `${fmt(info.overshoot)}% overshoot: turn the poles toward the real axis (more damping).` };
     return { pass: false, msg: `Settling takes ${info.settling === null ? 'too long' : `${fmt(info.settling)} s`}: move the poles further left.` };
   },
 

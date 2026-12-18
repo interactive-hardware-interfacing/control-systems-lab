@@ -5,7 +5,7 @@ import { h, s } from './dom.js';
 import { fmt } from './components.js';
 import { sampleAt } from '../engine/sim.js';
 
-/** A labelled number box. Only finite values inside [min, max] are kept; others snap back. */
+/** A labeled number box. Only finite values inside [min, max] are kept; others snap back. */
 export function numField({ label, unit, value, min, max, step = 'any', key, onChange, width = 90 }) {
   return h('label', { class: 'numfield' },
     h('span', null, label, unit ? h('small', null, ` (${unit})`) : null),
@@ -77,10 +77,10 @@ export function topView(run, t, { height = 360, carScale = 1, view = null, label
   const pad = tr.width + 6;
   const [x0, y0, x1, y1] = view || [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
   const W = x1 - x0, H = y1 - y0;
-  const Y = y => y0 + y1 - y; // SVG y grows downwards; flip so left turns look left
+  const Y = y => y0 + y1 - y; // SVG y grows downward; flip so left turns look left
   const line = pts => pts.map(([x, y]) => `${x.toFixed(2)},${Y(y).toFixed(2)}`).join(' ');
-  const centre = tr.pts.map(p => [p.x, p.y]);
-  if (tr.closed) centre.push(centre[0]);
+  const center = tr.pts.map(p => [p.x, p.y]);
+  if (tr.closed) center.push(center[0]);
   const edge = side => tr.pts.map(p => [p.x - side * (tr.width / 2) * Math.sin(p.heading), p.y + side * (tr.width / 2) * Math.cos(p.heading)]);
   const n = rec.t.length;
   const tt = Math.min(rec.t[n - 1], Math.max(0, t));
@@ -99,10 +99,10 @@ export function topView(run, t, { height = 360, carScale = 1, view = null, label
   const sc = carScale, len = 4.6 * sc, wid = 1.8 * sc;
   const strokeScale = Math.max(W, H) / 700; // keep thin lines visible on big tracks
   return s('svg', { class: 'track-view', viewBox: `${x0} ${y0} ${W} ${H}`, style: `max-height:${height}px`, role: 'img', 'aria-label': `Top view of the track at ${tt.toFixed(1)} s${label ? `: ${label}` : ''}` },
-    s('polyline', { points: line(centre), fill: 'none', stroke: 'var(--zero-soft)', 'stroke-width': tr.width, 'stroke-linejoin': 'round' }),
+    s('polyline', { points: line(center), fill: 'none', stroke: 'var(--zero-soft)', 'stroke-width': tr.width, 'stroke-linejoin': 'round' }),
     s('polyline', { points: line(edge(1)), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 0.8 * strokeScale }),
     s('polyline', { points: line(edge(-1)), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 0.8 * strokeScale }),
-    s('polyline', { points: line(centre), fill: 'none', stroke: 'var(--line)', 'stroke-width': 0.5 * strokeScale, 'stroke-dasharray': `${3 * strokeScale} ${3 * strokeScale}` }),
+    s('polyline', { points: line(center), fill: 'none', stroke: 'var(--line)', 'stroke-width': 0.5 * strokeScale, 'stroke-dasharray': `${3 * strokeScale} ${3 * strokeScale}` }),
     s('line', { x1: tr.pts[0].x, x2: tr.pts[0].x, y1: Y(tr.pts[0].y - tr.width / 2), y2: Y(tr.pts[0].y + tr.width / 2), stroke: 'var(--ink)', 'stroke-width': 1.2 * strokeScale }),
     runs.map(r => s('polyline', { points: line(r.pts), fill: 'none', stroke: r.off ? 'var(--s2)' : 'var(--s1)', 'stroke-width': 1.4 * strokeScale })),
     s('g', { transform: `translate(${X.toFixed(2)} ${Y(YY).toFixed(2)}) rotate(${(-psi * 180 / Math.PI).toFixed(1)})` },

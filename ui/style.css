@@ -17,7 +17,7 @@
   --good: #15803d;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --radius: 8px;
-  /* plot series: Okabe-Ito colours, which stay distinct with the common forms of colour blindness */
+  /* plot series: Okabe-Ito colors, which stay distinct with the common forms of color blindness */
   --s1: #0072b2;
   --s2: #d55e00;
   --s3: #009e73;

@@ -7,17 +7,17 @@
 // the engine or brakes (N). The wheels follow the command with a first-order lag (tauSteer), standing
 // for the steering system and the driver's hands: without it no controller could ever weave.
 //
-// Tyres: each axle's sideways force follows a simplified Pacejka "magic formula",
+// Tires: each axle's sideways force follows a simplified Pacejka "magic formula",
 //   F = Fmax sin(S atan(B alpha)),  with B = C / (S Fmax) and shape S = 1.4,
 // which starts out proportional to the slip angle (cornering stiffness C), peaks at the grip limit
-// mu Fz a few degrees later, and falls to about 81% of the peak when the tyre slides. Whatever grip the
+// mu Fz a few degrees later, and falls to about 81% of the peak when the tire slides. Whatever grip the
 // axle spends on driving or braking is not available sideways (the friction circle):
 // Fmax = sqrt((mu Fz)^2 - Fx_axle^2). Driving force goes to the rear wheels; braking is split between
 // the axles in proportion to their load. Loads are static: no weight transfer. Air drag is included.
 
 export const G = 9.81;
 
-/** Default car: a mid-size saloon, rear-wheel drive. */
+/** Default car: a mid-size sedan, rear-wheel drive. */
 export const CAR = {
   m: 1500, Iz: 2250, L: 2.6, frontShare: 0.55, Cf: 120000, Cr: 120000, mu: 1.0, frontGrip: 1.0, rearGrip: 1.0,
   CdA: 0.7, rho: 1.2, maxSteer: (35 * Math.PI) / 180, maxDrive: 6000, maxBrake: 15000, tauSteer: 0.15,
@@ -40,15 +40,15 @@ export function understeerGradient(car) {
 
 export const SHAPE = 1.4;
 
-/** Tyre sideways force for slip angle alpha, cornering stiffness C and peak Fmax (magic formula). */
-export function tyreForce(C, alpha, Fmax) {
+/** Tire sideways force for slip angle alpha, cornering stiffness C and peak Fmax (magic formula). */
+export function tireForce(C, alpha, Fmax) {
   if (Fmax <= 0) return 0;
   const B = C / (SHAPE * Fmax);
   // beyond the slip angle of zero force on the far side, hold the sliding value (atan has finite range)
   return Fmax * Math.sin(SHAPE * Math.atan(B * alpha));
 }
 
-/** The slip angle (rad) at which the tyre gives its peak force: S atan(B alpha) = pi / 2. */
+/** The slip angle (rad) at which the tire gives its peak force: S atan(B alpha) = pi / 2. */
 export function peakSlip(C, Fmax) {
   return Math.tan(Math.PI / (2 * SHAPE)) * (SHAPE * Fmax) / C;
 }
@@ -56,7 +56,7 @@ export function peakSlip(C, Fmax) {
 /** The model as f(t, x, u) for the RK4 integrator, plus helpers for reading forces back. */
 export function bicycle(car = CAR) {
   const { a, b, Fzf, Fzr } = geometry(car);
-  // frontGrip and rearGrip scale the road's mu for each axle (1 = new tyres, below 1 = worn)
+  // frontGrip and rearGrip scale the road's mu for each axle (1 = new tires, below 1 = worn)
   const muF = car.mu * car.frontGrip, muR = car.mu * car.rearGrip;
   const split = Fx => (Fx >= 0 ? [0, Fx] : [Fx * car.frontShare, Fx * (1 - car.frontShare)]);
   const forces = (x, u) => {
@@ -71,7 +71,7 @@ export function bicycle(car = CAR) {
     // longitudinal force cannot exceed the grip either
     const fxF = Math.sign(FxF) * Math.min(Math.abs(FxF), muF * Fzf);
     const fxR = Math.sign(FxR) * Math.min(Math.abs(FxR), muR * Fzr);
-    const Fyf = tyreForce(car.Cf, alphaF, capF), Fyr = tyreForce(car.Cr, alphaR, capR);
+    const Fyf = tireForce(car.Cf, alphaF, capF), Fyr = tireForce(car.Cr, alphaR, capR);
     return { alphaF, alphaR, Fyf, Fyr, fxF, fxR, capF, capR, useF: Math.hypot(Fyf, fxF) / (muF * Fzf), useR: Math.hypot(Fyr, fxR) / (muR * Fzr) };
   };
   const f = (t, x, u) => {

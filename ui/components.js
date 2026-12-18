@@ -11,7 +11,7 @@ export function segmented(options, value, onChange, key) {
 }
 
 /**
- * A labelled slider with a number box beside it.
+ * A labeled slider with a number box beside it.
  * opts: { label, unit, value, min, max, step, log (slider moves on a log scale), key, onChange, digits }
  * The number box accepts any value in [min, max]; the slider snaps to `step`.
  */
@@ -68,7 +68,7 @@ export function fmtSI(v, unit, sig = 3) {
 
 // x-y line plot with axes. series: [{ pts: [[x, y]], color, step (draw as steps), dash, width, label, dots }]
 // opts: { x: [min, max], y: [min, max], xLabel, yLabel, height, hlines: [{ y, label, color }], vlines: [{ x, label }],
-//         bands: [{ y0, y1, color }] (shaded horizontal strips), marks: [{ x, y, label, color }] (labelled points),
+//         bands: [{ y0, y1, color }] (shaded horizontal strips), marks: [{ x, y, label, color }] (labeled points),
 //         id (stable id for the clip path), aria }
 let plotCount = 0;
 export function linePlot(series, opts) {

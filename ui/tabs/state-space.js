@@ -9,15 +9,15 @@ import { rk4Step, sampleAt } from '../../engine/sim.js';
 import * as S from '../../engine/scenarios.js';
 import { CARTPOLE, cartPoleLinear } from '../../engine/plants.js';
 
-const X0 = 0.5, T0 = 8; // challenge start: cart 0.5 m off centre, pole 8 degrees over
+const X0 = 0.5, T0 = 8; // challenge start: cart 0.5 m off center, pole 8 degrees over
 const GOAL = { by: 4, cart: 0.01, angle: 0.5 };
 
 function classify(ev) {
   const [a, b] = ev;
   const tiny = 1e-9;
   if (Math.abs(a[1]) > tiny) {
-    if (Math.abs(a[0]) < tiny) return 'centre: closed orbits, it circles for ever';
-    return a[0] < 0 ? 'stable spiral: it circles inwards' : 'unstable spiral: it circles outwards';
+    if (Math.abs(a[0]) < tiny) return 'center: closed orbits, it circles forever';
+    return a[0] < 0 ? 'stable spiral: it circles inward' : 'unstable spiral: it circles outward';
   }
   if (a[0] < -tiny && b[0] < -tiny) return 'stable node: every path heads straight in';
   if (a[0] > tiny && b[0] > tiny) return 'unstable node: every path heads out';
@@ -106,7 +106,7 @@ export default {
               ['A', `[[${fmt(st.a)}, ${fmt(st.b)}], [${fmt(st.c)}, ${fmt(st.d)}]]`],
               ['Eigenvalues (the poles)', ev.map(p => `${fmt(p[0])}${Math.abs(p[1]) > 1e-9 ? `${p[1] > 0 ? '+' : '\u2212'}${fmt(Math.abs(p[1]))}j` : ''}`).join(', ')],
               ['Trace, determinant', `${fmt(tr)}, ${fmt(det)}`],
-              ['Behaviour', classify(ev)],
+              ['Behavior', classify(ev)],
             ]),
             sPlane({ view: [-6, 6, -6, 6], width: 260, height: 220, poles: ev, label: 'Eigenvalues of A in the s-plane' }),
             h('p', { class: 'hint' }, 'Every second-order system from tab 3 is one of these: the mass-spring-damper is a = 0, b = 1, c = \u2212k/m, d = \u2212c/m. Stable exactly when both eigenvalues are left of the imaginary axis: trace < 0 and determinant > 0.'))));
@@ -129,7 +129,7 @@ export default {
             ['Open-loop poles', open.map(p => fmt(Math.abs(p[0]) < 1e-9 ? 0 : p[0])).join(', ')],
             ['Peak force', `${fmt(r.peak)} N (limit ${CARTPOLE.Fmax} N)`],
           ]),
-          h('p', { class: 'hint' }, `The four poles sit evenly on a circle of this radius (a Butterworth pattern), so one number sets how fast the whole loop is. Ackermann's formula turns them into gains for the model linearized about upright; the run uses the full nonlinear cart-pole from tab 8, starting ${X0} m off centre and ${T0}\u00b0 over.`)),
+          h('p', { class: 'hint' }, `The four poles sit evenly on a circle of this radius (a Butterworth pattern), so one number sets how fast the whole loop is. Ackermann's formula turns them into gains for the model linearized about upright; the run uses the full nonlinear cart-pole from tab 8, starting ${X0} m off center and ${T0}\u00b0 over.`)),
         h('div', { class: 'panel' },
           h('h2', null, 'Poles'),
           sPlane({ view: [-11, 6, -10, 10], width: 260, height: 240, poles: open, highlight: poles, label: 'Open-loop poles (crosses) and placed poles (squares)' }),
@@ -154,8 +154,8 @@ export default {
     const r = feedback(st.w);
     if (!r.up) return { pass: false, msg: 'The pole fell over.' };
     if (r.peak >= CARTPOLE.Fmax - 1e-9) return { pass: false, msg: `The force hits the ${CARTPOLE.Fmax} N limit: the poles are too fast for this motor. Lower the radius.` };
-    if (r.cartLate > GOAL.cart || r.angLate > GOAL.angle) return { pass: false, msg: `After ${GOAL.by} s the cart is still up to ${fmt(r.cartLate * 100)} cm from centre: the poles are too slow. Raise the radius.` };
-    return { pass: true, msg: `Radius ${st.w} rad/s: back to centre and upright by ${GOAL.by} s with at most ${fmt(r.peak)} N. Feedback on all four states does what angle-only PID in tab 8 could not: it holds the cart too.` };
+    if (r.cartLate > GOAL.cart || r.angLate > GOAL.angle) return { pass: false, msg: `After ${GOAL.by} s the cart is still up to ${fmt(r.cartLate * 100)} cm from center: the poles are too slow. Raise the radius.` };
+    return { pass: true, msg: `Radius ${st.w} rad/s: back to center and upright by ${GOAL.by} s with at most ${fmt(r.peak)} N. Feedback on all four states does what angle-only PID in tab 8 could not: it holds the cart too.` };
   },
 
   csv(st) {

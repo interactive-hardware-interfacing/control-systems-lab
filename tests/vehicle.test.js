@@ -27,7 +27,7 @@ test('curvature is 1/R in arcs (signed by direction) and 0 on straights; project
   // a point 2 m to the left of the start straight
   const p = T.project(tr, 10, 2, 0);
   close(p.e, 2, 1e-9); close(p.s, 10, 1e-9);
-  // and 1.5 m outside the left arc: radius 21.5 from its centre (50, 20), halfway round
+  // and 1.5 m outside the left arc: radius 21.5 from its center (50, 20), halfway round
   const c = { x: 50, y: 20 }, a = -Math.PI / 2 + Math.PI / 4;
   const q = T.project(tr, c.x + 21.5 * Math.cos(a), c.y + 21.5 * Math.sin(a), 140);
   close(q.e, -1.5, 0.01, 'outside of a left curve is to the right');
@@ -63,7 +63,7 @@ test('track lookups go by arc length, not by assuming every point is 0.5 m apart
     const dist = j => { const d = Math.abs(tr.pts[j].s - s); return Math.min(d, tr.length - d); }; // round the lap
     assert.ok(dist(n) <= dist(i) + 1e-12 && (i === last || dist(n) <= dist(i + 1) + 1e-12), `nearest at ${s}`);
   }
-  // a point ahead lies on the centreline, the right distance along it, wrapping past the start
+  // a point ahead lies on the centerline, the right distance along it, wrapping past the start
   for (const [s, ahead] of [[700, 10], [710, 8], [100, 0.3]]) {
     const p = T.pointAhead(tr, s, ahead), target = (s + ahead) % tr.length;
     const j = T.nearestIndex(tr, target);
@@ -71,14 +71,14 @@ test('track lookups go by arc length, not by assuming every point is 0.5 m apart
   }
 });
 
-// ---------- tyre and car ----------
+// ---------- tire and car ----------
 
-test('magic-formula tyre: slope C at small slip, peak Fmax at peakSlip, about 81% when sliding', () => {
+test('magic-formula tire: slope C at small slip, peak Fmax at peakSlip, about 81% when sliding', () => {
   const C = 120000, F = 8000;
-  close(V.tyreForce(C, 1e-6, F) / 1e-6, C, C * 1e-6);
-  close(V.tyreForce(C, V.peakSlip(C, F), F), F, 1e-6);
-  for (const a of [0.5, 1, 1.4]) assert.ok(V.tyreForce(C, a * V.peakSlip(C, F), F) <= F + 1e-9);
-  close(V.tyreForce(C, 1.5, F) / F, Math.sin(V.SHAPE * Math.atan((C / (V.SHAPE * F)) * 1.5)), 1e-12);
+  close(V.tireForce(C, 1e-6, F) / 1e-6, C, C * 1e-6);
+  close(V.tireForce(C, V.peakSlip(C, F), F), F, 1e-6);
+  for (const a of [0.5, 1, 1.4]) assert.ok(V.tireForce(C, a * V.peakSlip(C, F), F) <= F + 1e-9);
+  close(V.tireForce(C, 1.5, F) / F, Math.sin(V.SHAPE * Math.atan((C / (V.SHAPE * F)) * 1.5)), 1e-12);
 });
 
 // Hold steering and speed (by forcing vx) and integrate until steady.
@@ -91,7 +91,7 @@ function steady(car, delta, v, tEnd = 20) {
 }
 
 test('steady cornering in the linear range matches the yaw-rate gain v / (L + K v^2)', () => {
-  // Small steering at modest speed, so the tyres stay linear; drag is irrelevant (speed is held).
+  // Small steering at modest speed, so the tires stay linear; drag is irrelevant (speed is held).
   for (const share of [0.45, 0.55, 0.62]) {
     const car = { ...V.CAR, frontShare: share, CdA: 0 };
     const K = V.understeerGradient(car), L = car.L;
@@ -156,7 +156,7 @@ test('the expert driver gets within 5% of sqrt(mu g R), and no faster than it, f
   }
 });
 
-test('worn rear tyres spin the car; worn front tyres run it wide', () => {
+test('worn rear tires spin the car; worn front tires run it wide', () => {
   const at = car => D.cornerOutcome(D.drive({ track: D.cornerTrack(50), car, steer: { type: 'expert', gain: 0.5 }, speed: { mode: 'constant', v: 60 / 3.6 } }));
   assert.equal(at({ mu: 0.6 }), 'holds');
   assert.equal(at({ mu: 0.6, rearGrip: 0.8 }), 'spun');

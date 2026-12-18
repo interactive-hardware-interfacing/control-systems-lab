@@ -127,8 +127,8 @@ export function cartMPC({ m = CART.m, b = CART.b, Ts = 0.1, N = 20, R = 0.01, qv
   const n = N + (soft ? 1 : 0);
   const wp = k => 1 + (k === N - 1 ? qN : 0), wv = k => qv + (k === N - 1 ? qN : 0);
   const Ws = 1e5, Wl = 1e4;
-  // The slack is solved for in units of SC metres, so that its price per unit is 1 like the rest of
-  // the problem: a slack in metres priced at 1e4 leaves the solver multipliers of 1e4 to drive to
+  // The slack is solved for in units of SC meters, so that its price per unit is 1 like the rest of
+  // the problem: a slack in meters priced at 1e4 leaves the solver multipliers of 1e4 to drive to
   // the tolerance, which it cannot always do in floating point.
   const SC = 1 / Wl;
   const P = Array.from({ length: n }, () => new Array(n).fill(0));
@@ -218,8 +218,8 @@ export function mpcMetrics(run, { target, wall = null, band = 0.01 }) {
 export const MOVE = { target: 1, mModel: 2, mTrue: 3, Fmax: 6, by: 2.5, overshoot: 0.01, band: 0.01, tEnd: 5 };
 
 /**
- * Tab 14: park against a wall. The cart rolls at 2 m/s towards a wall 2 m ahead, with at most 6 N of
- * force. The controller aims for, and is limited to, a point `margin` metres short of the wall.
+ * Tab 14: park against a wall. The cart rolls at 2 m/s toward a wall 2 m ahead, with at most 6 N of
+ * force. The controller aims for, and is limited to, a point `margin` meters short of the wall.
  * Parked: within 2 cm of the wall and below 5 cm/s, from 1.5 s on, without ever reaching past the wall.
  */
 export const PARK = { wall: 2, v0: 2, Fmax: 6, by: 1.5, band: 0.02, tEnd: 5 };
