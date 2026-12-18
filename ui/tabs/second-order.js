@@ -51,6 +51,8 @@ function poleView(p) {
 }
 
 export default {
+  limits: { plant: ['msd', 'rlc'], m: [0.1, 10], c: [0, 40], k: [1, 200], F: [1, 100], R: [0, 200], L: [1, 1000], C: [1, 1000], V: [0.5, 12] },
+
   defaults: () => ({ plant: 'msd', m: 1, c: 2, k: 25, F: 25, R: 20, L: 100, C: 100, V: 1, envelope: false }),
 
   render(root, st, api) {

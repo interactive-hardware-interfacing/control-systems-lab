@@ -85,13 +85,40 @@ export function project(tr, x, y, hint = 0, window = 120) {
   return { i: best, e, s: p.s + a * segLen, heading: p.heading, kappa: p.kappa };
 }
 
+/**
+ * The index of the centreline point at or just before arc length s (0 <= s <= length). The points are
+ * not evenly spaced: each segment is split into whole steps of about ds, so the spacing differs a
+ * little from segment to segment, and s / ds drifts from the index along a lap. Binary search instead.
+ */
+export function indexAt(tr, s) {
+  const pts = tr.pts;
+  let lo = 0, hi = pts.length - 1;
+  if (s >= pts[hi].s) return hi;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (pts[mid].s <= s) lo = mid; else hi = mid; }
+  return lo;
+}
+
+/** Arc length s brought into [0, length): wrapped round a closed lap, clamped on an open track. */
+export function wrapS(tr, s) {
+  return tr.closed ? (((s % tr.length) + tr.length) % tr.length) : Math.min(tr.length, Math.max(0, s));
+}
+
+/** The index of the centreline point nearest arc length s. */
+export function nearestIndex(tr, s) {
+  const t = wrapS(tr, s), i = indexAt(tr, t), n = tr.pts.length;
+  const nextS = i + 1 < n ? tr.pts[i + 1].s : tr.length;
+  return t - tr.pts[i].s <= nextS - t ? i : (i + 1) % n;
+}
+
 /** The centreline point a distance `ahead` further along from arc length s (wrapping round the lap). */
 export function pointAhead(tr, s, ahead) {
-  const L = tr.length, ds = tr.pts[1].s - tr.pts[0].s;
-  const target = (((s + ahead) % L) + L) % L;
-  const i = Math.min(tr.pts.length - 1, Math.floor(target / ds));
-  const p = tr.pts[i], q = tr.pts[(i + 1) % tr.pts.length];
-  const a = (target - p.s) / ds;
+  const target = wrapS(tr, s + ahead);
+  const n = tr.pts.length, i = indexAt(tr, target);
+  const p = tr.pts[i], q = tr.pts[(i + 1) % n];
+  const segLen = (i + 1 < n ? q.s : tr.length) - p.s;
+  const a = segLen > 0 ? Math.min(1, (target - p.s) / segLen) : 0;
+  // on an open track the last point has no next one: stay on it
+  if (!tr.closed && i === n - 1) return { x: p.x, y: p.y, s: target };
   return { x: p.x + a * (q.x - p.x), y: p.y + a * (q.y - p.y), s: target };
 }
 
@@ -103,12 +130,14 @@ export function pointAhead(tr, s, ahead) {
  * laps so the end of the lap brakes for the start.
  */
 export function speedProfile(tr, { lat, brake, accel, vMax }) {
-  const n = tr.pts.length, ds = tr.pts[1].s - tr.pts[0].s;
+  const n = tr.pts.length;
+  // gap from point i to the next (round the lap from the last point back to the first)
+  const gap = i => (i + 1 < n ? tr.pts[i + 1].s : tr.length) - tr.pts[i].s;
   const cap = tr.pts.map(p => Math.min(vMax, p.kappa ? Math.sqrt(lat / Math.abs(p.kappa)) : vMax));
   const v = cap.slice();
   for (let pass = 0; pass < 2; pass++) {
-    for (let k = 1; k <= n; k++) { const i = k % n, j = (k - 1) % n; v[i] = Math.min(v[i], Math.sqrt(v[j] ** 2 + 2 * accel * ds)); }
-    for (let k = n - 1; k >= 0; k--) { const i = k, j = (k + 1) % n; v[i] = Math.min(v[i], Math.sqrt(v[j] ** 2 + 2 * brake * ds)); }
+    for (let k = 1; k <= n; k++) { const i = k % n, j = (k - 1) % n; v[i] = Math.min(v[i], Math.sqrt(v[j] ** 2 + 2 * accel * gap(j))); }
+    for (let k = n - 1; k >= 0; k--) { const i = k, j = (k + 1) % n; v[i] = Math.min(v[i], Math.sqrt(v[j] ** 2 + 2 * brake * gap(i))); }
   }
   return v;
 }

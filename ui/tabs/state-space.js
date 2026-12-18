@@ -84,6 +84,8 @@ function feedback(w) {
 }
 
 export default {
+  limits: { part: ['portrait', 'feedback'], a: [-5, 5], b: [-5, 5], c: [-5, 5], d: [-5, 5], w: [1, 10], t: [0, 6] },
+
   defaults: () => ({ part: 'portrait', a: 0, b: 1, c: -2, d: -0.5, w: 2, t: 1 }),
 
   render(root, st, api) {

@@ -23,6 +23,8 @@ function run(Kp, Ki, Ts) {
 }
 
 export default {
+  limits: { kp: [0, 1], ki: [0, 20], ts: [1, 100] },
+
   defaults: () => ({ kp: 0.2, ki: 3, ts: 5, cont: true }),
 
   render(root, st, api) {

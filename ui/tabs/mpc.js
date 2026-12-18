@@ -13,6 +13,8 @@ const run = memo(({ N, R, qv, fmax, wall, mTrue, replan }) =>
 const runOf = st => run({ N: st.N, R: st.R, qv: st.qv, fmax: st.fmax, wall: st.limitOn ? st.limit : null, mTrue: st.mTrue, replan: st.replan });
 
 export default {
+  limits: { N: [2, 30, 'int'], R: [1e-4, 1], qv: [0, 2], fmax: [1, 20], limit: [0.9, 1.5], mTrue: [1, 4], t: [0, T_END] },
+
   defaults: () => ({ replan: true, N: 20, R: 0.01, qv: 0, fmax: 6, limitOn: false, limit: 1.05, mTrue: 2, t: 0.5 }),
 
   render(root, st, api) {
@@ -46,7 +48,9 @@ export default {
             ['Peak force', `${fmt(m.peakForce)} N`],
             wall !== null ? ['Past the limit', m.crossed > 0 ? `${fmt(m.crossed * 1000)} mm` : 'never'] : null,
             ['Optimizations', `${r.plans.length} (each one ${r.iterMax <= 1 ? 'step' : `\u2264 ${r.iterMax} interior-point steps`})`],
-          ]))),
+          ]),
+          r.allConverged ? null : h('p', { class: 'err' }, 'At some step the optimizer stopped before it had fully converged, so that plan may be slightly off its best.'),
+        )),
       h('div', { class: 'panel' },
         h('h2', null, 'On the track'),
         trackView(r, t, { x0: -0.1, x1: 1.6, target: TARGET, wall }),

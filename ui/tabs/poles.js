@@ -33,6 +33,8 @@ function horizon(st) {
 }
 
 export default {
+  limits: { mode: ['pair', 'real'], re: [VIEW[0], VIEW[1]], im: [0, VIEW[3]], r1: [VIEW[0], VIEW[1]], r2: [VIEW[0], VIEW[1]], z: [VIEW[0], VIEW[1]] },
+
   defaults: () => ({ mode: 'pair', re: -1, im: 4, r1: -1, r2: -4, zero: false, z: -3, region: true }),
 
   render(root, st, api) {

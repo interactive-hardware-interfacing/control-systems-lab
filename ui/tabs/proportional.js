@@ -35,6 +35,8 @@ function run(st) {
 }
 
 export default {
+  limits: { kp: [0, 1.5] },
+
   defaults: () => ({ kp: 0.1, limit: false, load: false, noise: false }),
 
   render(root, st, api) {

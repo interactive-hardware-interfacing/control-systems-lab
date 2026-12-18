@@ -12,6 +12,8 @@ const runOf = st => run({ N: st.N, R: st.R, margin: st.margin / 100 });
 const STOP = stoppingFrom(PARK.v0, { m: CART.m, b: CART.b, F: PARK.Fmax });
 
 export default {
+  limits: { N: [2, 30, 'int'], R: [1e-4, 1], margin: [0, 5], t: [0, PARK.tEnd] },
+
   defaults: () => ({ N: 4, R: 0.01, margin: 0, t: 0.3 }),
 
   render(root, st, api) {
@@ -39,12 +41,13 @@ export default {
             ['Parked (within 2 cm, stopped)', m.parked === null ? 'not by 5 s' : `from ${fmt(m.parked)} s`],
             ['Peak force', `${fmt(m.peakForce)} N`],
           ]),
+          r.allConverged ? null : h('p', { class: 'err' }, 'At some step the optimizer stopped before it had fully converged, so that plan may be slightly off its best.'),
           m.past > 0 ? h('p', { class: 'err' }, `It hit the wall. ${st.N * Ts < STOP.T ? `The horizon (${fmt(st.N * Ts)} s) is shorter than the time it takes to stop (${fmt(STOP.T)} s): by the time the wall is in a plan, it is too late to brake.` : st.margin === 0 ? 'With no margin the plan aims to touch the wall exactly, and checks it only every 0.1 s: any error at all puts the cart past it.' : 'The plans could not keep it off the wall.'}`) : null)),
       h('div', { class: 'panel' },
         h('h2', null, 'On the track'),
         trackView(r, t, { x0: -0.1, x1: 2.3, target: PARK.wall, wall: PARK.wall, aim }),
         slider({ label: 'Show the plan made at', unit: 's', value: t, min: 0, max: PARK.tEnd, step: Ts, key: 'mc-t', onChange: v => api.set({ t: v }) }),
-        note(`${sees ? 'At this moment the plan reaches the wall.' : 'At this moment the plan does not reach the wall: as far as the controller can see, there is nothing to brake for.'} Dashed outlines: the cart's planned positions; dashed purple line: where the controller aims.`)),
+        note(`${sees ? 'At this moment the plan reaches the wall.' : 'At this moment the plan does not reach the wall: as far as the controller can see, there is nothing to brake for.'} Dashed outlines: the cart's planned positions (positions are the front of the cart); dashed line before the wall: where the controller aims.`)),
       h('div', { class: 'panel' }, h('h2', null, 'What happened, and what was planned'),
         ...mpcPlots(r, t, { target: aim, wall: PARK.wall, limitLabel: 'wall', Fmax: PARK.Fmax, tEnd: PARK.tEnd, id: 'mc', yMax: PARK.wall + 0.3 }),
         linePlot([{ pts: r.t.map((tt, i) => [tt, (PARK.wall - r.pos[i]) * 100]), color: 'var(--s1)', label: 'gap to the wall (cm)' }], {

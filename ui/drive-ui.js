@@ -32,6 +32,18 @@ export function cachedRun(tabId, inputs, run) {
   return val;
 }
 
+// A run listed in a link's history is a claim: its inputs are real, but its result could be made up.
+// Before a challenge counts a run, the run is done again here and its result taken from that.
+const verified = new Map();
+export function verifiedEntry(tabId, inputs, entryOf) {
+  const key = `${tabId}:${JSON.stringify(inputs)}`;
+  if (!verified.has(key)) {
+    if (verified.size > 64) verified.clear();
+    verified.set(key, entryOf(inputs));
+  }
+  return verified.get(key);
+}
+
 let timer = null;
 /** Play the replay: move the time cursor from 0 to the end over about `seconds` of real time. */
 export function play(api, aliveKey, tEnd, seconds = 8) {

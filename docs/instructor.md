@@ -68,7 +68,7 @@ The answer notes below are visible to anyone who opens the repository. If that m
 
 **Goals:** what each term does; integral action against a load; windup and anti-windup; derivative kick; filtered derivatives; tuning by hand.
 
-**In class:** P only (Kp 4): fast, but the load at 0.8 s leaves a few degrees of error. Add Kd to allow more Kp without overshoot. Add a little Ki: the error after the load disappears. Then show windup: anti-windup off, Ki 60, and point at the I trace climbing while the voltage sits at 12 V. Then derivative kick: derivative-on-measurement off and the D trace spikes about 100 V at the step.
+**In class:** P only (Kp 4): fast, but the load at 0.8 s leaves a few degrees of error. Add Kd to allow more Kp without overshoot. Add a little Ki: the error after the load disappears. Then show windup: anti-windup off, Ki 60, and point at the I trace climbing while the voltage sits at 12 V. Then derivative kick: derivative-on-measurement off and the D trace spikes at the step (about 55 V with Kp 4 and Kd 0.3; more with a larger Kp, because the derivative filter's time constant Kd/(10 Kp) gets shorter).
 
 **Challenge note:** passes need all three terms. Examples: Kp 10, Ki 5, Kd 0.3 (4.4% overshoot, 0.22 s); Kp 8, Ki 5, Kd 0.25; Kp 15, Ki 10, Kd 0.4. Ki = 0 always leaves the load error; Kd = 0 always overshoots too much. Larger Ki speeds up load recovery but adds overshoot to the step, a classic trade-off; setpoint weighting would separate the two and is a good discussion point.
 
@@ -90,7 +90,7 @@ The answer notes below are visible to anyone who opens the repository. If that m
 
 **In class:** pendulum with P only: it falls or oscillates. Add D: it stands. Point at the cart drifting away and set up tab 12. Drone with P only: it bounces round 5 m (49% overshoot); add D. Then try the good motor gains on the other two.
 
-**Challenge note:** example passing gains: motor Kp 10, Ki 5, Kd 0.3; pendulum Kp 40, Ki 0, Kd 3 (with Ki = 0, any Kp from 20 up with Kd from 2 to 8 works); drone Kp 8, Ki 0.5, Kd 6 (it needs Kd of at least about 2, and more as Kp rises). The gains are stored per plant in the link.
+**Challenge note:** example passing gains: motor Kp 10, Ki 5, Kd 0.3; pendulum Kp 40, Ki 0, Kd 3 (with Ki = 0, any Kp from 20 up with Kd from 2 to 8 works); drone Kp 8, Ki 0.5, Kd 6 (with Ki 0.5 it needs Kd of at least about 3 at Kp 8, 4 at Kp 15 and 7 at Kp 30; at Kp 4 or less it is too slow to arrive in time whatever Kd). The gains are stored per plant in the link.
 
 **Variations:** what is the smallest pendulum Kp that can hold it at all? (It must beat gravity: roughly (M + m) g, about 12 N per rad.) Remove the drone's hover feedforward in the code and see how much integral it then needs.
 
@@ -174,7 +174,7 @@ The answer notes below are visible to anyone who opens the repository. If that m
 
 **Challenge note:** at 35 km/h, lookaheads from 2 to 5 m pass (the box accepts 0.5 m steps); 1.5 m weaves and 5.5 m or more cuts corners past 0.55 m. The weave only exists because the steering lags its command by 0.15 s.
 
-**Variations:** find the best Stanley gain at 35 km/h and compare its worst error with pure pursuit's; on the oval, compare 60 and 80 km/h: at 60 km/h a 5 m lookahead is best, while at 80 km/h anything under about 16 m spins the car (a rule of thumb is a lookahead proportional to speed).
+**Variations:** find the best Stanley gain at 35 km/h and compare its worst error with pure pursuit's; on the oval at 60 km/h a 5 m lookahead is best (shorter ones weave, and 4 m even spins the car). At 80 km/h, close to the corners' grip limit of 87 km/h, no lookahead gives a clean lap: under about 13 m the car spins, and longer ones run off the outside. Discuss why a controller needs margin, not just tuning.
 
 ## 17. Speed planning
 
@@ -182,6 +182,6 @@ The answer notes below are visible to anyone who opens the repository. If that m
 
 **In class:** run the defaults (60% of the grip, 0.4 g braking): clean but slow. Raise the grip to 100%: much faster. Go to 130%: the car leaves the road or spins. Compare the planned and actual speed plots: where the car cannot follow the plan, the tyres or the engine are at their limit.
 
-**Challenge note:** a clean lap under 39 s on the dry Club circuit needs at least 90% of the grip with braking of 0.6 g or more (38.8–39.1 s), or 95–100% with any braking from 0.4 g; 105% or more spins. The best constant speed that stays on the road (about 40 km/h) laps in about 65 s, a point worth making explicitly.
+**Challenge note:** a clean lap under 39 s on the dry Club circuit (accelerating at 0.3 g, top speed 120 km/h) needs 90% of the grip with braking of 0.8 g or more (38.5–38.8 s), 95% with 0.5 g or more (38.1–38.7 s), or 100% with 0.4 g or more (37.8–38.6 s). 105% passes only with gentle braking (0.3–0.5 g, 38.2–38.8 s) and spins with harder braking; 110% or more spins. The best constant speed that stays on the road is 48 km/h, a 54.3 s lap (49 km/h runs off): planning the speed is worth about 16 s, nearly a third of the lap, a point worth making explicitly.
 
 **Variations:** find the fastest clean lap on a wet road; with 100% of the grip, how much lap time does braking at 0.4 g instead of 1 g cost, and why so little? (Most of the lap time is set by the curves, not the straights.)

@@ -5,8 +5,8 @@
 //   e = r - y
 //   P = Kp e
 //   I = I + Ki Ts e                      (unless anti-windup holds it, see below)
-//   D = Kd d/dt (e or -y), through a first-order filter with time constant Kd / (Kp N) (or Ts if
-//       that is shorter), computed by the backward difference
+//   D = Kd d/dt (e or -y), through a first-order filter with time constant Kd / (Kp N) (at least
+//       Ts / 10, and Ts / 10 when Kp = 0), computed by the backward difference
 //   u = P + I + D + feedforward, then clamped to [uMin, uMax]
 //
 // Options:

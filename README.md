@@ -52,11 +52,11 @@ https://interactive-hardware-interfacing.github.io/control-systems-lab/
 
 ## Sharing a setup
 
-Every change is saved in the URL hash (`#/second-order?s=…`). **Copy link** in the top bar copies a link that reopens the exact setup. Use it to post homework starting points, or to ask students to send you their state.
+Every change is saved in the URL hash (`#/second-order?s=…`). **Copy link** in the top bar copies a link that reopens the exact setup. Use it to post homework starting points, or to ask students to send you their state. A link's settings are checked against what each tab's controls allow (`limits` in each tab, cleaned by `ui/state.js`) before the tab uses them, so an old, mistyped or made-up link falls back to defaults or is clamped into range rather than breaking or stalling the page.
 
 **Export JSON** downloads the tab's state and whether the challenge was passed. **Export CSV** downloads the plotted data for lab reports.
 
-Passed challenges are ticked in the sidebar. The ticks are kept in the browser's local storage, so they belong to that student and that browser only. A challenge counts only when it goes from not passed to passed on the page: a link that opens with the answer already in it shows "Solved in link" and earns no tick until the tab is reset and solved. Everything runs in the browser, so ticks and exported JSON can still be edited by a determined student; treat them as a self-check, not proof.
+Passed challenges are ticked in the sidebar. The ticks are kept in the browser's local storage, so they belong to that student and that browser only. A challenge counts only when it goes from not passed to passed on the page: a link that opens with the answer already in it shows "Solved in link" and earns no tick until the tab is reset and solved. In the track tabs, where a challenge is judged from the list of runs, a listed run counts only after it has been run again in the browser and really passes, so a made-up run in a link never counts. Everything runs in the browser, so ticks and exported JSON can still be edited by a determined student; treat them as a self-check, not proof.
 
 ## How it simulates
 
@@ -91,7 +91,7 @@ They compare the engine with closed-form answers, not with itself:
 - The car: the tyre's slope, peak and sliding force; steady cornering against the yaw-rate gain v / (L + K v²) for under-, over- and neutral-steer cars; sideways acceleration never above μg; the expert driver within 5% of √(μgR), and never past it in the curve; worn rear tyres spin, worn front tyres run wide.
 - Every challenge's passing range, so a model change cannot quietly make one impossible.
 
-**Browser tests.** Playwright opens every tab, fails on any console error, solves each challenge by clicking as a student would (including a wrong answer first), drags a slider, exports a CSV, feeds every tab broken shared links, and checks the layout at phone width:
+**Browser tests.** Playwright opens every tab, fails on any console error, solves each challenge by clicking as a student would (including a wrong answer first), drags a slider, exports a CSV, feeds every tab broken shared links and links with values far outside the controls' ranges, checks that made-up runs in a link do not pass a challenge, and checks the layout at phone width:
 
 ```sh
 npm ci
@@ -125,7 +125,8 @@ engine/             pure JS: sim (RK4, sampled controller, noise), plants, metri
                     linear (roots, Bode, margins, step responses, pole placement),
                     mpc (QP solver, MPC of a cart, closed-loop runs),
                     track, vehicle (bicycle model, tyres), drive (steering, speed control, laps)
-ui/                 app.js (router, URL state), lab.js (name and repository), components, styles,
+ui/                 app.js (router, URL state), state.js (cleaning settings from links), lab.js
+                    (name and repository), components, styles,
                     drive-ui.js (number inputs, Run and replay, run history, track view),
                     splane.js (s-plane view with draggable poles), mpc-ui.js (track and plan plots)
 ui/tabs/<id>.js     one module per tab
@@ -139,7 +140,7 @@ docs/instructor.md  learning goals, demos and assignments per tab
 ## Adding a tab
 
 1. Add or update its entry in `topics.json` and set `"status": "ready"`.
-2. Create `ui/tabs/<id>.js` that exports `defaults()`, `render(root, state, api)`, `check(state)` and, optionally, `csv(state)`.
+2. Create `ui/tabs/<id>.js` that exports `defaults()`, `limits` (the range of every number and the choices for every string setting, matching its controls), `render(root, state, api)`, `check(state)` and, optionally, `sanitize(state)` (for nested settings such as lists of runs) and `csv(state)`.
 3. Call `api.set(patch)` to change state. The shell redraws the tab in place (so a slider keeps its drag), updates the URL and re-runs the check. An element that attaches its own event listeners with `addEventListener`, or keeps a reference to itself, needs the attribute `data-fresh` so it is replaced on each redraw instead.
 4. Put any new simulation logic in `engine/` and add tests for it, against a closed form or the SciPy reference.
 5. Add the tab's "How it is simulated" text to `HOW` in `ui/about.js`.

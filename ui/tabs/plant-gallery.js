@@ -5,6 +5,7 @@ import { slider, segmented, readout, linePlot, fmt } from '../components.js';
 import * as S from '../../engine/scenarios.js';
 import { sampleAt } from '../../engine/sim.js';
 import { CARTPOLE } from '../../engine/plants.js';
+import { cleanState } from '../state.js';
 
 const PLANTS = ['motor', 'pendulum', 'drone'];
 const RANGES = {
@@ -62,6 +63,13 @@ function picture(id, sim, t) {
 }
 
 export default {
+  limits: { plant: PLANTS, t: [0, 6] },
+  // gains are kept per plant, each within that plant's slider ranges
+  sanitize: st => ({
+    ...st,
+    gains: Object.fromEntries(PLANTS.map(p => [p, cleanState(DEFAULT_GAINS[p], st.gains[p], Object.fromEntries(Object.entries(RANGES[p]).map(([k, r]) => [k, [r[0], r[1]]])))])),
+  }),
+
   defaults: () => ({ plant: 'motor', gains: JSON.parse(JSON.stringify(DEFAULT_GAINS)), t: 1 }),
 
   render(root, st, api) {

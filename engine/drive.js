@@ -2,15 +2,13 @@
 // Driving a car along a track: steering controllers, a speed controller, and the run loop.
 import { rk4Step } from './sim.js';
 import { bicycle, CAR, G, understeerGradient } from './vehicle.js';
-import { buildTrack, project, pointAhead, speedProfile, track as namedTrack } from './track.js';
+import { buildTrack, project, pointAhead, speedProfile, nearestIndex, track as namedTrack } from './track.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Curvature of the centreline at arc length s (clamped on open tracks, wrapped on laps). */
 function curvatureAt(tr, s) {
-  const ds = tr.pts[1].s - tr.pts[0].s, n = tr.pts.length;
-  const i = tr.closed ? ((Math.round(s / ds) % n) + n) % n : Math.min(n - 1, Math.max(0, Math.round(s / ds)));
-  return tr.pts[i].kappa;
+  return tr.pts[nearestIndex(tr, s)].kappa;
 }
 
 /**
@@ -75,12 +73,7 @@ export function drive({ track: trk, car: carOpts = {}, steer, speed, Ts = 0.02, 
   const steerOf = steering(steer, tr, geo);
   const closed = tr.closed;
   const profile = speed.mode === 'plan' ? speedProfile(tr, speed) : null;
-  const ds = tr.pts[1].s - tr.pts[0].s;
-  const vRefAt = s => {
-    if (!profile) return speed.v;
-    const i = Math.min(profile.length - 1, Math.max(0, Math.round((((s % tr.length) + tr.length) % tr.length) / ds)));
-    return profile[i];
-  };
+  const vRefAt = s => (profile ? profile[nearestIndex(tr, s)] : speed.v);
   const v0 = vRefAt(0);
   let x = [tr.pts[0].x, tr.pts[0].y, tr.pts[0].heading, v0, 0, 0, 0];
   const perSample = Math.max(1, Math.round(Ts / dt)), h = Ts / perSample;

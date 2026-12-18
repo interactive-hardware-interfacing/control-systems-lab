@@ -95,7 +95,7 @@ export const ROOM = {
 /**
  * Run an on/off thermostat with a hysteresis band of width `band` (deg C) centred on the setpoint:
  * the heater turns on below setpoint - band/2 and off above setpoint + band/2, and otherwise keeps
- * its last state. Starts with the room at 17 deg C and the radiator cold.
+ * its last state. Starts with the room and the radiator at 19 deg C.
  */
 export function thermostat({ band, noise = false, radiator = true, seed = 11, setpoint = ROOM.setpoint, hours = ROOM.hours, Ts = ROOM.Ts }) {
   const R = ROOM;

@@ -56,6 +56,8 @@ function roadView(r, t) {
 let timer = null;
 
 export default {
+  limits: { kp: [0, 1500], grade: [0, 8], t: [0, 50] },
+
   defaults: () => ({ kp: 100, grade: 4, loaded: false, limit: false, noise: false, t: 20 }),
 
   render(root, st, api) {

@@ -2,7 +2,8 @@
 // Tab 16: steering around a lap. Pure pursuit or Stanley steering, at a constant speed.
 import { h } from '../dom.js';
 import { segmented, readout, linePlot, fmt } from '../components.js';
-import { numField, cachedRun, play, stop, historyTable, topView, outcomeText } from '../drive-ui.js';
+import { numField, cachedRun, play, stop, historyTable, topView, outcomeText, verifiedEntry } from '../drive-ui.js';
+import { cleanState, cleanList, kindOf } from '../state.js';
 import { drive } from '../../engine/drive.js';
 import { TRACKS } from '../../engine/track.js';
 import { G } from '../../engine/vehicle.js';
@@ -13,17 +14,30 @@ const INPUTS = ['track', 'surface', 'ctrl', 'lookahead', 'gain', 'speed'];
 const inputsOf = st => Object.fromEntries(INPUTS.map(k => [k, st[k]]));
 const steerOf = i => (i.ctrl === 'stanley' ? { type: 'stanley', gain: i.gain } : { type: 'pursuit', lookahead: i.lookahead });
 const runLap = i => drive({ track: i.track, car: { mu: SURFACES[i.surface] }, steer: steerOf(i), speed: { mode: 'constant', v: i.speed / 3.6 } });
+const LIMITS = { track: Object.keys(TRACKS), surface: ['dry', 'wet', 'snow'], ctrl: ['pursuit', 'stanley'], lookahead: [0.5, 40], gain: [0.1, 30], speed: [10, 150], t: [0, 1e4] };
+const INPUT_BASE = { track: 'club', surface: 'dry', ctrl: 'pursuit', lookahead: 10, gain: 2, speed: 35 };
+/** The line a run adds to the history. */
+function entryOf(i) {
+  const run = cachedRun('lap', i, runLap), sm = run.summary;
+  return { ...i, outcome: run.outcome, time: Number(sm.time.toFixed(1)), worst: Number(sm.worst.toFixed(2)), offTime: Number(sm.offTime.toFixed(2)), spun: sm.spun };
+}
 const clean = r => r.outcome === 'finished' && r.offTime === 0 && !r.spun;
 
 export default {
+  limits: LIMITS,
+  sanitize: st => ({
+    ...st,
+    ran: kindOf(st.ran) === 'object' ? cleanState(INPUT_BASE, st.ran, LIMITS) : null,
+    history: cleanList(st.history, INPUT_BASE, LIMITS, { extra: ['outcome', 'time', 'worst', 'offTime', 'spun'] }),
+  }),
+
   defaults: () => ({ track: 'club', surface: 'dry', ctrl: 'pursuit', lookahead: 10, gain: 2, speed: 35, ran: null, history: [], t: 0 }),
 
   render(root, st, api) {
     const now = inputsOf(st);
     const runIt = () => {
       const run = cachedRun('lap', now, runLap);
-      const sm = run.summary;
-      const entry = { ...now, outcome: run.outcome, time: Number(sm.time.toFixed(1)), worst: Number(sm.worst.toFixed(2)), offTime: Number(sm.offTime.toFixed(2)), spun: sm.spun };
+      const entry = entryOf(now);
       api.set({ ran: now, history: [entry, ...st.history].slice(0, 8), t: 0 });
       play(api, 'lp-t', run.rec.t.at(-1), 10);
     };
@@ -96,7 +110,9 @@ export default {
     const C = CHALLENGE;
     const runs = st.history.filter(r => r.track === C.track && r.surface === C.surface && r.ctrl === C.ctrl && r.speed === C.speed);
     if (!runs.length) return { pass: false, msg: `Choose the Club circuit, dry road, pure pursuit and ${C.speed} km/h, then try lookahead distances.` };
-    const good = runs.find(r => clean(r) && r.worst <= C.maxError);
+    const passes = r => clean(r) && r.worst <= C.maxError;
+    // a listed run counts only if it passes again when run here (a link's history could be made up)
+    const good = runs.find(r => passes(r) && passes(verifiedEntry('lap', inputsOf(r), entryOf)));
     if (good) return { pass: true, msg: `Lookahead ${good.lookahead} m: worst error ${good.worst} m. Too short and the car weaves (the steering lags behind); too long and it cuts every corner.` };
     const r = runs[0];
     return { pass: false, msg: `Last try (lookahead ${r.lookahead} m): ${clean(r) ? `worst error ${r.worst} m, more than ${C.maxError} m` : 'not a clean lap'}.` };

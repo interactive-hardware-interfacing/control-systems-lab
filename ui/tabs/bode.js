@@ -13,6 +13,10 @@ const GOAL = { loop: 'motor', pm: 45, tol: 3 };
 function loopOf(id, K) { const L = LOOPS[id]; return { num: polyScale(L.tf.num, K), den: L.tf.den }; }
 
 export default {
+  limits: { loop: Object.keys(LOOPS) },
+  // the gain's and the delay's ranges depend on the loop
+  sanitize: st => ({ ...st, k: Math.min(LOOPS[st.loop].K[1], Math.max(LOOPS[st.loop].K[0], st.k)), delay: Math.min(DELAY_MAX[st.loop], Math.max(0, st.delay)) }),
+
   defaults: () => ({ loop: 'motor', k: 0.1, delay: 0 }),
 
   render(root, st, api) {

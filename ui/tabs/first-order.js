@@ -32,6 +32,8 @@ function plantOf(st) {
 }
 
 export default {
+  limits: { plant: ['rc', 'motor', 'mystery'], R: [0.1, 100], C: [0.1, 1000], Vin: [1, 12], Ra: [0.5, 10], Kt: [0.01, 0.2], J: [20, 2000], Vm: [1, 24], t: [0, 1e6], mk: [0, 250, 'int'] },
+
   defaults: () => ({
     plant: 'rc', R: 10, C: 100, Vin: 5, Ra: 2, Kt: 0.05, J: 200, Vm: 12,
     showMarks: true, showTangent: false, t: 1, mk: randomCode(), guessTau: '', guessK: '',

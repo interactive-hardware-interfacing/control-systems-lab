@@ -34,18 +34,41 @@ test('curvature is 1/R in arcs (signed by direction) and 0 on straights; project
 });
 
 test('speed profile: never above sqrt(a/|kappa|), and never accelerates or brakes harder than allowed', () => {
-  const tr = T.track('club'), ds = 0.5;
+  const tr = T.track('club');
+  // the true spacing to the next point: segments are split into whole steps, so it is not always 0.5 m
+  const gap = i => (i + 1 < tr.pts.length ? tr.pts[i + 1].s : tr.length) - tr.pts[i].s;
   const opts = { lat: 7, brake: 6, accel: 3, vMax: 40 };
   const v = T.speedProfile(tr, opts);
   tr.pts.forEach((p, i) => assert.ok(v[i] <= Math.min(opts.vMax, p.kappa ? Math.sqrt(opts.lat / Math.abs(p.kappa)) : Infinity) + 1e-9));
   for (let i = 0; i < v.length; i++) {
     const j = (i + 1) % v.length, dv2 = v[j] ** 2 - v[i] ** 2;
-    assert.ok(dv2 <= 2 * opts.accel * ds + 1e-9 && -dv2 <= 2 * opts.brake * ds + 1e-9, `at ${i}`);
+    assert.ok(dv2 <= 2 * opts.accel * gap(i) + 1e-9 && -dv2 <= 2 * opts.brake * gap(i) + 1e-9, `at ${i}`);
   }
   // From the last (20 m) corner to the first (50 m) sweeper is 9.4146 + 200 m of straight. Accelerating
   // at 3 from sqrt(7*20) and braking at 6 for sqrt(7*50) meet where 140 + 6 s = 350 + 12 (209.4146 - s).
   const s0 = (350 + 12 * 209.4146 - 140) / 18;
   close(Math.max(...v), Math.sqrt(140 + 6 * s0), 0.05, 'peak speed on the long straight');
+});
+
+test('track lookups go by arc length, not by assuming every point is 0.5 m apart', () => {
+  const tr = T.track('club');
+  // the points' spacing differs slightly from segment to segment: by the end of the lap, s / 0.5 is
+  // a whole point away from the right index
+  const last = tr.pts.length - 1;
+  assert.ok(Math.abs(tr.pts[last].s - last * 0.5) > 0.5, 'the spacing really is uneven');
+  for (const s of [0, 0.2, 100, 300.3, 500, 700, tr.pts[last].s, tr.length - 1e-9]) {
+    const i = T.indexAt(tr, s);
+    assert.ok(tr.pts[i].s <= s + 1e-12 && (i === last || tr.pts[i + 1].s > s), `index at ${s}`);
+    const n = T.nearestIndex(tr, s);
+    const dist = j => { const d = Math.abs(tr.pts[j].s - s); return Math.min(d, tr.length - d); }; // round the lap
+    assert.ok(dist(n) <= dist(i) + 1e-12 && (i === last || dist(n) <= dist(i + 1) + 1e-12), `nearest at ${s}`);
+  }
+  // a point ahead lies on the centreline, the right distance along it, wrapping past the start
+  for (const [s, ahead] of [[700, 10], [710, 8], [100, 0.3]]) {
+    const p = T.pointAhead(tr, s, ahead), target = (s + ahead) % tr.length;
+    const j = T.nearestIndex(tr, target);
+    assert.ok(Math.hypot(p.x - tr.pts[j].x, p.y - tr.pts[j].y) <= Math.abs(tr.pts[j].s - target) + 1e-6, `point ahead of ${s}`);
+  }
 });
 
 // ---------- tyre and car ----------
@@ -163,4 +186,18 @@ test('tab 17 challenge: under 39 s needs most of the grip; all of it plus more s
   assert.ok(a.clean && a.time > 39, `60%: ${a.time}`);
   assert.ok(b.clean && b.time < 39, `90%: ${b.time}`);
   assert.ok(!c.clean, '110% leaves the road or spins');
+});
+
+test('speed planning facts quoted in the instructor notes and the tab 17 message', () => {
+  const DRIVER = { type: 'expert', gain: 0.5 };
+  const lap = speed => D.drive({ track: 'club', car: { mu: 1 }, steer: DRIVER, speed });
+  const clean = r => r.outcome === 'finished' && r.summary.offTime === 0 && !r.summary.spun;
+  const c48 = lap({ mode: 'constant', v: 48 / 3.6 }), c49 = lap({ mode: 'constant', v: 49 / 3.6 });
+  assert.ok(clean(c48) && !clean(c49), 'best constant speed is 48 km/h');
+  close(c48.summary.time, 54.3, 0.05, '48 km/h lap time');
+  const planned = (grip, brake) => lap({ mode: 'plan', lat: (grip / 100) * V.G, brake: brake * V.G, accel: 0.3 * V.G, vMax: 120 / 3.6 });
+  const under39 = r => clean(r) && Number(r.summary.time.toFixed(1)) < 39;
+  for (const [g, b] of [[90, 0.8], [95, 0.5], [100, 0.4], [105, 0.4]]) assert.ok(under39(planned(g, b)), `${g}% ${b} g passes`);
+  for (const [g, b] of [[90, 0.6], [95, 0.4], [85, 1.2]]) assert.ok(!under39(planned(g, b)) && clean(planned(g, b)), `${g}% ${b} g is clean but too slow`);
+  for (const [g, b] of [[105, 0.6], [110, 0.4]]) assert.ok(!clean(planned(g, b)), `${g}% ${b} g does not finish clean`);
 });

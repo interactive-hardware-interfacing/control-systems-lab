@@ -373,6 +373,56 @@ test('a bad or out-of-date shared link resets the tab instead of breaking it', a
   errors.length = 0; // the shell logs what it recovered from; uncaught errors are checked above
 });
 
+test('a link with values no control could set is clamped to the tab\'s limits, and draws promptly', async ({ page }) => {
+  await page.goto('index.html');
+  const ids = await page.$$eval('.sidebar a[data-tab]', as => as.map(a => a.dataset.tab));
+  for (const id of ids) {
+    const { defaults, limits } = await page.evaluate(async t => {
+      const m = (await import(`./ui/tabs/${t}.js`)).default;
+      return { defaults: m.defaults(), limits: m.limits };
+    }, id);
+    expect(limits, `${id} declares limits`).toBeTruthy();
+    for (const extreme of [1e9, -1e9]) {
+      const bad = Object.fromEntries(Object.entries(defaults).map(([k, v]) => [k, typeof v === 'number' ? extreme : typeof v === 'string' ? 'nonsense' : v]));
+      bad.unknownKey = 1;
+      const t0 = Date.now();
+      await page.goto(`index.html#/${id}${state(bad)}`);
+      await expect(page.locator(`.sidebar a[data-tab="${id}"]`)).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('#tabBody')).not.toBeEmpty();
+      expect(Date.now() - t0, `${id} with ${extreme} draws within 5 s`).toBeLessThan(5000);
+      await expect(page.locator('#tabBody')).not.toContainText('This tab failed to load');
+      const kept = JSON.parse(decodeURIComponent(await page.evaluate(() => location.hash.split('?s=')[1])));
+      expect(Object.keys(kept).sort(), `${id}: unknown keys are dropped`).toEqual(Object.keys(defaults).sort());
+      for (const [k, lim] of Object.entries(limits)) {
+        if (typeof lim[0] === 'number') {
+          expect(kept[k], `${id}.${k}`).toBeGreaterThanOrEqual(Math.min(lim[0], lim[1]));
+          expect(kept[k], `${id}.${k}`).toBeLessThanOrEqual(lim[1]);
+        } else expect(lim, `${id}.${k}`).toContain(kept[k]);
+      }
+    }
+  }
+});
+
+test('a run history in a link counts only for runs that really pass when run again', async ({ page }) => {
+  // made-up history: a 75 km/h hold on the wet 50 m curve (the real limit is 62 km/h)
+  const fakeCorner = { speed: 75, radius: 50, surface: 'wet', front: 55, gripF: 100, gripR: 100, outcome: 'holds', minV: 75, peakG: 0.6 };
+  await open(page, 'cornering', state({ radius: 50, surface: 'wet', history: [fakeCorner] }));
+  await expect(page.locator('#challengeBadge')).toHaveText('Not yet');
+  await expect(msg(page)).toContainText('Fastest hold so far: none');
+  // made-up history: a 20 m lookahead lap marked clean with a tiny error (it really cuts corners by 4 m)
+  const fakeLap = { track: 'club', surface: 'dry', ctrl: 'pursuit', lookahead: 20, gain: 2, speed: 35, outcome: 'finished', time: 70, worst: 0.2, offTime: 0, spun: false };
+  await open(page, 'lap', state({ history: [fakeLap] }));
+  await expect(page.locator('#challengeBadge')).toHaveText('Not yet');
+  // made-up history: a timid plan marked as a 30 s lap
+  const fakePlan = { track: 'club', surface: 'dry', grip: 60, brake: 0.4, accel: 0.3, top: 120, outcome: 'finished', time: 30, worst: 0.3, offTime: 0, spun: false, peakG: 0.6 };
+  await open(page, 'planning', state({ history: [fakePlan] }));
+  await expect(page.locator('#challengeBadge')).toHaveText('Not yet');
+  // a real passing run in a link is still shown as solved in the link, as before
+  const realCorner = { ...fakeCorner, speed: 62, minV: 62 };
+  await open(page, 'cornering', state({ radius: 50, surface: 'wet', history: [realCorner] }));
+  await expect(page.locator('#challengeBadge')).toHaveText('Solved in link');
+});
+
 test('light/dark toggle switches the theme and remembers it', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await open(page, 'open-closed');

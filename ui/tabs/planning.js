@@ -3,10 +3,11 @@
 // then accelerate out. The steering is done by the expert driver, so only the speed plan matters.
 import { h } from '../dom.js';
 import { segmented, readout, linePlot, fmt } from '../components.js';
-import { numField, cachedRun, play, stop, historyTable, topView, outcomeText } from '../drive-ui.js';
+import { numField, cachedRun, play, stop, historyTable, topView, outcomeText, verifiedEntry } from '../drive-ui.js';
+import { cleanState, cleanList, kindOf } from '../state.js';
 import { drive } from '../../engine/drive.js';
 import { TRACKS, track as trackOf, speedProfile } from '../../engine/track.js';
-import { G } from '../../engine/vehicle.js';
+import { G, CAR } from '../../engine/vehicle.js';
 import { SURFACES } from './cornering.js';
 
 const CHALLENGE = { track: 'club', surface: 'dry', time: 39 };
@@ -15,17 +16,30 @@ const DRIVER = { type: 'expert', gain: 0.5 };
 const inputsOf = st => Object.fromEntries(INPUTS.map(k => [k, st[k]]));
 const plan = i => ({ mode: 'plan', lat: (i.grip / 100) * SURFACES[i.surface] * G, brake: i.brake * G, accel: i.accel * G, vMax: i.top / 3.6 });
 const runPlan = i => drive({ track: i.track, car: { mu: SURFACES[i.surface] }, steer: DRIVER, speed: plan(i) });
+const LIMITS = { track: Object.keys(TRACKS), surface: ['dry', 'wet', 'snow'], grip: [10, 150], brake: [0.05, 1.5], accel: [0.05, 0.6], top: [20, 200], t: [0, 1e4] };
+const INPUT_BASE = { track: 'club', surface: 'dry', grip: 60, brake: 0.4, accel: 0.3, top: 120 };
+/** The line a run adds to the history. */
+function entryOf(i) {
+  const run = cachedRun('planning', i, runPlan), sm = run.summary;
+  return { ...i, outcome: run.outcome, time: Number(sm.time.toFixed(1)), worst: Number(sm.worst.toFixed(2)), offTime: Number(sm.offTime.toFixed(2)), spun: sm.spun, peakG: Number((sm.maxAy / G).toFixed(2)) };
+}
 const clean = r => r.outcome === 'finished' && r.offTime === 0 && !r.spun;
 
 export default {
+  limits: LIMITS,
+  sanitize: st => ({
+    ...st,
+    ran: kindOf(st.ran) === 'object' ? cleanState(INPUT_BASE, st.ran, LIMITS) : null,
+    history: cleanList(st.history, INPUT_BASE, LIMITS, { extra: ['outcome', 'time', 'worst', 'offTime', 'spun', 'peakG'] }),
+  }),
+
   defaults: () => ({ track: 'club', surface: 'dry', grip: 60, brake: 0.4, accel: 0.3, top: 120, ran: null, history: [], t: 0 }),
 
   render(root, st, api) {
     const now = inputsOf(st);
     const runIt = () => {
       const run = cachedRun('planning', now, runPlan);
-      const sm = run.summary;
-      const entry = { ...now, outcome: run.outcome, time: Number(sm.time.toFixed(1)), worst: Number(sm.worst.toFixed(2)), offTime: Number(sm.offTime.toFixed(2)), spun: sm.spun, peakG: Number((sm.maxAy / G).toFixed(2)) };
+      const entry = entryOf(now);
       api.set({ ran: now, history: [entry, ...st.history].slice(0, 8), t: 0 });
       play(api, 'pl-t', run.rec.t.at(-1), 10);
     };
@@ -85,7 +99,7 @@ export default {
           ], { id: 'pl-v', x: [0, xMax], y: [0, vTop * 1.1], height: 230, xLabel: 'distance along the track (m)', yLabel: 'km/h', vlines: cursor, aria: 'Planned and actual speed around the lap' }),
           linePlot([
             { pts: r.s.map((s, i) => [s, Math.abs(r.ay[i]) / G]), color: 'var(--s4)', label: 'sideways (g)' },
-            { pts: r.s.map((s, i) => [s, r.Fx[i] / 1500 / G]), color: 'var(--s2)', label: 'speeding up (+) / braking (\u2212) (g)', width: 1.3 },
+            { pts: r.s.map((s, i) => [s, r.Fx[i] / CAR.m / G]), color: 'var(--s2)', label: 'speeding up (+) / braking (\u2212) (g)', width: 1.3 },
           ], {
             id: 'pl-g', x: [0, xMax], y: [-Math.max(1.1, st.ran.brake * 1.1), 1.2], height: 210, xLabel: 'distance along the track (m)', yLabel: 'g',
             hlines: [{ y: muRan, label: 'grip', color: 'var(--bad)' }, { y: -muRan, color: 'var(--bad)' }], vlines: cursor, aria: 'Sideways and forward acceleration around the lap',
@@ -105,8 +119,10 @@ export default {
     const C = CHALLENGE;
     const runs = st.history.filter(r => r.track === C.track && r.surface === C.surface);
     if (!runs.length) return { pass: false, msg: 'Choose the Club circuit on a dry road, set a plan and press Run.' };
-    const good = runs.filter(r => clean(r) && r.time < C.time).sort((a, b) => a.time - b.time)[0];
-    if (good) return { pass: true, msg: `${good.time} s with ${good.grip}% of the grip and ${good.brake} g braking. The best constant speed that stays on the road laps in about 65 s: planning the speed is worth almost half the lap.` };
+    const passes = r => clean(r) && r.time < C.time;
+    // a listed run counts only if it passes again when run here (a link's history could be made up)
+    const good = runs.filter(passes).sort((a, b) => a.time - b.time).find(r => passes(verifiedEntry('planning', inputsOf(r), entryOf)));
+    if (good) return { pass: true, msg: `${good.time} s with ${good.grip}% of the grip and ${good.brake} g braking. The best constant speed that stays on the road, 48 km/h, laps in 54.3 s: planning the speed saved ${fmt(54.3 - good.time)} s.` };
     const best = runs.filter(clean).sort((a, b) => a.time - b.time)[0];
     return { pass: false, msg: best ? `Best clean lap so far: ${best.time} s. Use more of the grip, or brake harder and later.` : 'No clean lap yet: the car left the road or spun. Use less of the grip.' };
   },
@@ -116,7 +132,7 @@ export default {
     const run = cachedRun('planning', st.ran, runPlan);
     const r = run.rec;
     const rows = ['t_s,distance_m,speed_kmh,planned_kmh,line_error_m,sideways_g,longitudinal_g'];
-    r.t.forEach((t, i) => rows.push([t.toFixed(2), r.s[i].toFixed(2), (r.v[i] * 3.6).toFixed(2), (r.vRef[i] * 3.6).toFixed(2), r.e[i].toFixed(3), (r.ay[i] / G).toFixed(3), (r.Fx[i] / 1500 / G).toFixed(3)].join(',')));
+    r.t.forEach((t, i) => rows.push([t.toFixed(2), r.s[i].toFixed(2), (r.v[i] * 3.6).toFixed(2), (r.vRef[i] * 3.6).toFixed(2), r.e[i].toFixed(3), (r.ay[i] / G).toFixed(3), (r.Fx[i] / CAR.m / G).toFixed(3)].join(',')));
     return rows.join('\n') + '\n';
   },
 };

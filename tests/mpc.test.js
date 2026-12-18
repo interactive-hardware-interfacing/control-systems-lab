@@ -129,3 +129,12 @@ test('tab 14 challenge window: horizon past the stopping time, a small margin, s
   for (const s of [{ N: 4, R: 0.01, margin: 0 }, { N: 4, R: 0.01, margin: 0.01 }, { N: 5, R: 1e-3, margin: 0.01 }, { N: 20, R: 1e-3, margin: 0 }, { N: 20, R: 1e-3, margin: 0.02 }, { N: 20, R: 0.03, margin: 0.01 }])
     assert.ok(!pass(s), JSON.stringify(s));
 });
+
+test('the optimizer converges at every step across the tabs\u2019 control ranges', () => {
+  // includes the case that once stalled: a 2-step horizon with a soft wall (the slack is now scaled)
+  for (const N of [2, 5, 30]) for (const R of [1e-4, 1]) for (const Fmax of [1, 20]) for (const wall of [null, 0.9, 1.5]) {
+    const r = mpcRun({ N, R, qv: 0.5, Fmax, wall, target: 1, mTrue: 4, tEnd: 5 });
+    assert.ok(r.allConverged, JSON.stringify({ N, R, Fmax, wall }));
+  }
+  for (const N of [2, 30]) for (const margin of [0, 0.05]) assert.ok(parkRun({ N, R: 1e-4, margin }).allConverged);
+});

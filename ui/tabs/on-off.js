@@ -33,6 +33,8 @@ function run(st) {
 }
 
 export default {
+  limits: { band: [0, 3], t: [0, 4] },
+
   defaults: () => ({ band: 1, noise: false, radiator: true, t: 2 }),
 
   render(root, st, api) {

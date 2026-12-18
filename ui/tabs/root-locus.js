@@ -37,6 +37,10 @@ export function closedLoop(id, K) {
 }
 
 export default {
+  limits: { loop: Object.keys(LOOPS) },
+  // the gain's range depends on the loop
+  sanitize: st => ({ ...st, k: Math.min(LOOPS[st.loop].K[1], Math.max(LOOPS[st.loop].K[0], st.k)) }),
+
   defaults: () => ({ loop: 'triple', k: 5, zetaLine: true }),
 
   render(root, st, api) {

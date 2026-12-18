@@ -127,19 +127,23 @@ export function cartMPC({ m = CART.m, b = CART.b, Ts = 0.1, N = 20, R = 0.01, qv
   const n = N + (soft ? 1 : 0);
   const wp = k => 1 + (k === N - 1 ? qN : 0), wv = k => qv + (k === N - 1 ? qN : 0);
   const Ws = 1e5, Wl = 1e4;
+  // The slack is solved for in units of SC metres, so that its price per unit is 1 like the rest of
+  // the problem: a slack in metres priced at 1e4 leaves the solver multipliers of 1e4 to drive to
+  // the tolerance, which it cannot always do in floating point.
+  const SC = 1 / Wl;
   const P = Array.from({ length: n }, () => new Array(n).fill(0));
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     let s = 0;
     for (let k = 0; k < N; k++) s += wp(k) * Gp[k][i] * Gp[k][j] + wv(k) * Gv[k][i] * Gv[k][j];
     P[i][j] = 2 * (s + (i === j ? R : 0));
   }
-  if (soft) P[N][N] = 2 * Ws;
+  if (soft) P[N][N] = 2 * Ws * SC * SC;
   // constraint rows G z <= h, as sparse rows: u_k <= Fmax, -u_k <= Fmax; with a wall, p_k - s <= wall
   // (p_k = free response + Gp U) and -s <= 0
   const G = [];
   for (let i = 0; i < N; i++) { G.push([[i, 1]]); G.push([[i, -1]]); }
   if (soft) {
-    for (let k = 0; k < N; k++) G.push([...Gp[k].map((v, j) => [j, v]).filter(([, v]) => v !== 0), [N, -1]]);
+    for (let k = 0; k < N; k++) G.push([...Gp[k].map((v, j) => [j, v]).filter(([, v]) => v !== 0), [N, -SC]]);
     G.push([[N, -1]]);
   }
   const free = x0 => Ak.slice(1).map(Pk => [Pk[0][0] * x0[0] + Pk[0][1] * x0[1], Pk[1][0] * x0[0] + Pk[1][1] * x0[1]]);
@@ -152,7 +156,7 @@ export function cartMPC({ m = CART.m, b = CART.b, Ts = 0.1, N = 20, R = 0.01, qv
       for (let k = 0; k < N; k++) s += wp(k) * Gp[k][j] * (fr[k][0] - target) + wv(k) * Gv[k][j] * fr[k][1];
       q[j] = 2 * s;
     }
-    if (soft) q[N] = Wl;
+    if (soft) q[N] = Wl * SC;
     const h = new Array(2 * N).fill(Fmax);
     if (soft) { for (let k = 0; k < N; k++) h.push(wall - fr[k][0]); h.push(0); }
     const res = solveQP(P, q, G, h);
@@ -160,7 +164,7 @@ export function cartMPC({ m = CART.m, b = CART.b, Ts = 0.1, N = 20, R = 0.01, qv
     const pos = [x0[0]], vel = [x0[1]];
     let x = x0.slice();
     for (const u of U) { x = [A[0][0] * x[0] + A[0][1] * x[1] + B[0] * u, A[1][0] * x[0] + A[1][1] * x[1] + B[1] * u]; pos.push(x[0]); vel.push(x[1]); }
-    return { U, pos, vel, slack: soft ? Math.max(0, res.z[N]) : 0, iterations: res.iterations, converged: res.converged, q, h, z: res.z, lambda: res.lambda };
+    return { U, pos, vel, slack: soft ? Math.max(0, res.z[N] * SC) : 0, iterations: res.iterations, converged: res.converged, q, h, z: res.z, lambda: res.lambda };
   }
   return { plan, A, B, Gp, Gv, P, G, N, Ts, cost: (z, q) => 0.5 * z.reduce((a, zi, i) => a + zi * P[i].reduce((b, v, j) => b + v * z[j], 0), 0) + z.reduce((a, zi, i) => a + zi * q[i], 0) };
 }

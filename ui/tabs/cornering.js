@@ -2,7 +2,8 @@
 // Tab 15: cornering physics. One curve, one speed: does the car hold the line, run wide, or spin?
 import { h } from '../dom.js';
 import { segmented, readout, linePlot, fmt } from '../components.js';
-import { numField, cachedRun, play, stop, historyTable, topView } from '../drive-ui.js';
+import { numField, cachedRun, play, stop, historyTable, topView, verifiedEntry } from '../drive-ui.js';
+import { cleanState, cleanList, kindOf } from '../state.js';
 import { drive, cornerTrack, cornerOutcome, cornerLimit, formulaLimit } from '../../engine/drive.js';
 import { understeerGradient, CAR, G } from '../../engine/vehicle.js';
 
@@ -12,6 +13,8 @@ const DRIVER = { type: 'expert', gain: 0.5 };
 const CHALLENGE = { surface: 'wet', radius: 50, front: 55, gripF: 100, gripR: 100 };
 const INPUTS = ['speed', 'radius', 'surface', 'front', 'gripF', 'gripR'];
 
+const LIMITS = { speed: [10, 160], radius: [20, 80], surface: Object.keys(SURFACES), front: [40, 65], gripF: [50, 100], gripR: [50, 100], t: [0, 1e4] };
+const INPUT_BASE = { speed: 55, radius: 50, surface: 'wet', front: 55, gripF: 100, gripR: 100 };
 const carOf = i => ({ mu: SURFACES[i.surface], frontShare: i.front / 100, frontGrip: i.gripF / 100, rearGrip: i.gripR / 100 });
 const inputsOf = st => Object.fromEntries(INPUTS.map(k => [k, st[k]]));
 
@@ -25,6 +28,12 @@ function runCorner(i) {
     peakG: run.summary.maxAy / G,
   };
   return run;
+}
+
+/** The line a run adds to the history. */
+function entryOf(i) {
+  const run = cachedRun('cornering', i, runCorner);
+  return { ...i, outcome: run.result.outcome, minV: Number((run.result.minV ?? 0).toFixed(1)), peakG: Number(run.result.peakG.toFixed(2)) };
 }
 
 // The challenge's answer, worked out once: the fastest whole km/h that holds the wet 50 m curve.
@@ -41,6 +50,13 @@ const WORDS = {
 };
 
 export default {
+  limits: LIMITS,
+  sanitize: st => ({
+    ...st,
+    ran: kindOf(st.ran) === 'object' ? cleanState(INPUT_BASE, st.ran, LIMITS) : null,
+    history: cleanList(st.history, INPUT_BASE, LIMITS, { extra: ['outcome', 'minV', 'peakG'] }),
+  }),
+
   defaults: () => ({ speed: 55, radius: 50, surface: 'wet', front: 55, gripF: 100, gripR: 100, ran: null, history: [], t: 0 }),
 
   render(root, st, api) {
@@ -51,7 +67,7 @@ export default {
     const balance = Math.abs(Kus) < 0.1 ? 'neutral' : Kus > 0 ? 'understeers' : 'oversteers';
     const runIt = () => {
       const run = cachedRun('cornering', now, runCorner);
-      const entry = { ...now, outcome: run.result.outcome, minV: Number((run.result.minV ?? 0).toFixed(1)), peakG: Number(run.result.peakG.toFixed(2)) };
+      const entry = entryOf(now);
       api.set({ ran: now, history: [entry, ...st.history].slice(0, 8), t: 0 });
       play(api, 'co-t', run.rec.t.at(-1), 6);
     };
@@ -133,7 +149,10 @@ export default {
     const runs = st.history.filter(r => INPUTS.every(k => k === 'speed' || r[k] === CHALLENGE[k]));
     if (!runs.length) return { pass: false, msg: 'Set wet road, a 50 m curve, 55% on the front and new tyres (100/100), then run some speeds.' };
     const lim = challengeLimit();
-    const best = Math.max(0, ...runs.filter(r => r.outcome === 'holds').map(r => r.speed));
+    // the fastest listed hold that really holds when run again (a link's history could be made up)
+    const holds = runs.filter(r => r.outcome === 'holds').sort((a, b) => b.speed - a.speed);
+    const real = holds.find(r => verifiedEntry('cornering', inputsOf(r), entryOf).outcome === 'holds');
+    const best = real ? real.speed : 0;
     if (best >= lim - 1) return { pass: true, msg: `${best} km/h holds; the simulated limit is ${lim} km/h, and \u221a(\u03bc g R) gives ${fmt(formulaLimit(0.6, 50) * 3.6)} km/h. A careful driver gets close to the textbook number, never past it for long.` };
     const failed = runs.filter(r => r.outcome !== 'holds').map(r => r.speed);
     const lowFail = failed.length ? Math.min(...failed) : null;

@@ -18,6 +18,8 @@ function run(st) {
 }
 
 export default {
+  limits: { kp: [0, 30], ki: [0, 100], kd: [0, 1] },
+
   defaults: () => ({ kp: 4, ki: 0, kd: 0, antiWindup: true, dMeas: true, load: true, limit: true }),
 
   render(root, st, api) {

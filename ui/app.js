@@ -3,6 +3,7 @@
 import { h, clear, download, morphChildren } from './dom.js';
 import { renderAbout } from './about.js';
 import { LAB } from './lab.js';
+import { cleanState } from './state.js';
 
 const REPO = LAB.repo;
 
@@ -71,17 +72,12 @@ function markSidebar(id = current?.meta.id) {
 }
 
 // ---------- Rendering ----------
-// A shared or bookmarked link carries the tab's settings. Old links (made before a tab changed) and
-// hand-edited ones can hold values the tab does not expect, so a value whose kind (number, string,
-// object, array) differs from the default is dropped, and a tab that still fails to draw is reset.
-const kindOf = v => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
-function mergeState(base, state) {
-  if (kindOf(state) !== 'object') return base;
-  const out = { ...base, ...state };
-  for (const k of Object.keys(base)) {
-    if (base[k] !== null && kindOf(out[k]) !== kindOf(base[k])) out[k] = base[k];
-  }
-  return out;
+// A shared or bookmarked link carries the tab's settings. Old links (made before a tab changed),
+// hand-edited and made-up ones can hold values the tab does not expect, so they are checked against
+// the tab's own limits (see state.js), and a tab that still fails to draw is reset.
+function mergeState(mod, base, state) {
+  const out = cleanState(base, state, mod.limits);
+  return mod.sanitize ? mod.sanitize(out, base) : out;
 }
 
 function render() {
@@ -181,7 +177,10 @@ function showTabTools(on) {
   if (on) $('aboutBtn').removeAttribute('aria-current'); else $('aboutBtn').setAttribute('aria-current', 'page');
 }
 
+let opening = 0; // the latest open(): an older one still loading its module must not draw over it
+
 function openAbout() {
+  opening++; // a tab still loading must not draw over the About page
   current = null;
   showTabTools(false);
   $('tabKicker').textContent = 'About';
@@ -199,6 +198,7 @@ function openAbout() {
 }
 
 async function open(id, state) {
+  const mine = ++opening;
   showTabTools(true);
   const meta = topics.tabs.find(t => t.id === id) || topics.tabs[0];
   $('tabKicker').textContent = `${topics.units.find(u => u.id === meta.unit).title} · Tab ${meta.num}`;
@@ -212,8 +212,9 @@ async function open(id, state) {
     $('challengeText').textContent = meta.challenge || '';
     $('theoryBody').innerHTML = meta.theory || '';
     const mod = await loadModule(meta.id);
+    if (mine !== opening) return;
     const base = mod.defaults();
-    current = { meta, mod, state: state ? mergeState(base, state) : base };
+    current = { meta, mod, state: state ? mergeState(mod, base, state) : base };
     current.givenPass = checkOf(current);
     $('exportCsv').hidden = !mod.csv;
     render();
